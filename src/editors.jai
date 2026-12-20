@@ -3736,7 +3736,7 @@ autoindent_region :: (editor: *Editor, buffer: *Buffer) {
     tokens := tokenize_for_indentation(buffer);
 
     if !tokens {
-        add_user_warning("Autoindenting is not supported for % files", buffer.lang, dismiss_in_seconds = 3);
+        add_user_warning("Autoindenting is not supported for % files", get_lang_display_name(buffer.lang), dismiss_in_seconds = 3);
         return;
     }
 

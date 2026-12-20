@@ -14,9 +14,7 @@ init_color_preview :: () {
         language.lang = it;
         language.num_buffers = 0;
 
-        if language.name then free(language.name);
-        language.name = sprint("%", it);
-        replace_chars(language.name, "_", xx #char " ");
+        language.name = get_lang_display_name(it);
     }
     for open_buffers {
         languages[xx it.lang].num_buffers += 1;

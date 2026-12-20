@@ -45,6 +45,9 @@ language_dialog_refresh_entries :: (filter: Fuzzy_Filter) {
 
     for * lang: langs {
         score, _, highlights := fuzzy_match(lang.name, filter, want_highlights = true);
+
+        // Also match the name used in configs, so that e.g. "cpp", "csharp" or "golang" can still be found
+        score = max(score, fuzzy_match(lang.config_name, filter));
         if score <= 0 && filter.full_string continue;
 
         entry := array_add(*filtered);
@@ -68,8 +71,8 @@ get_available_language_list :: () -> [] Language {  // to be run once at compile
     lang_values := enum_values_as_enum(Buffer.Lang);
 
     for lang_names {
-        if equal_nocase(it, "focus_build_panel") continue;  // filter out "internal" languages
-        array_add(*languages, .{name = replace(it, "_", " "), value = lang_values[it_index]});
+        if lang_values[it_index] == .Focus_Build_Panel continue;  // filter out "internal" languages
+        array_add(*languages, .{name = get_lang_display_name(lang_values[it_index]), config_name = it, value = lang_values[it_index]});
     }
 
     return languages;
@@ -78,5 +81,6 @@ get_available_language_list :: () -> [] Language {  // to be run once at compile
 Language :: struct {
     active: bool = false;
     name: string;
+    config_name: string;
     value: Buffer.Lang;
 }

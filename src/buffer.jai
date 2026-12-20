@@ -1952,6 +1952,51 @@ get_tokenize_function :: (lang: Buffer.Lang) -> Tokenize_Function {
     }
 }
 
+// Human-readable language name for the UI. Configs refer to languages by their enum names instead (see `get_lang_from_name`).
+get_lang_display_name :: (lang: Buffer.Lang) -> string {
+    if #complete lang == {
+        case .Plain_Text;         return "Plain Text";
+        case .Jai;                return "Jai";
+        case .C;                  return "C";
+        case .Cpp;                return "C++";
+        case .Css;                return "CSS";
+        case .CSharp;             return "C#";
+        case .D;                  return "D";
+        case .Dart;               return "Dart";
+        case .Diff;               return "Diff";
+        case .Glsl;               return "GLSL";
+        case .Hlsl;               return "HLSL";
+        case .Golang;             return "Go";
+        case .Java;               return "Java";
+        case .Js;                 return "JavaScript/TypeScript";
+        case .Json;               return "JSON";
+        case .Toml;               return "TOML";
+        case .Lua;                return "Lua";
+        case .Luau;               return "Luau";
+        case .Odin;               return "Odin";
+        case .Powershell;         return "PowerShell";
+        case .Python;             return "Python";
+        case .RenPy;              return "Ren'Py";
+        case .Rust;               return "Rust";
+        case .Xml;                return "XML";
+        case .Html;               return "HTML";
+        case .Vue;                return "Vue";
+        case .Todo;               return "Todo";
+        case .Yang;               return "YANG";
+        case .Zig;                return "Zig";
+        case .Uxntal;             return "Uxntal";
+        case .Markdown;           return "Markdown";
+        case .Batch;              return "Batch";
+        case .Swift;              return "Swift";
+        case .Shell;              return "Shell";
+        case .Ini;                return "INI";
+        case .Focus_Config;       return "Focus Config";
+        case .Focus_Theme;        return "Focus Theme";
+        case .Focus_Build_Panel;  return "Focus Build Panel";
+    }
+    return "";
+}
+
 get_supported_buffer_langs_lowercase :: () -> [] string /* intended to be run at compile time */ {
     lang_names: [..] string;
     for enum_names(Buffer.Lang) {
