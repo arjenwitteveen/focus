@@ -307,6 +307,7 @@ active_editor_handle_event :: (editor: *Editor, buffer: *Buffer, event: Input.Ev
 
             case .cut;                                 copy_selection_to_clipboard      (editor, buffer, cut = true);
             case .paste;                               paste_from_clipboard             (editor, buffer);
+            case .paste_from_history;                  show_paste_from_history_dialog   (); keep_selection = true;
 
             case .undo;                                undo                             (editor, buffer); keep_selection = true;
             case .redo;                                redo                             (editor, buffer); keep_selection = true;
@@ -4309,6 +4310,7 @@ copy_selection_to_clipboard :: (editor: *Editor, buffer: *Buffer, cut := false, 
         os_clipboard_set_text(combined_str);
         if clipboard.text then free(clipboard.text);
         clipboard.text = combined_str;  // now it owns it
+        add_to_clipboard_history(clipboard.text, clipboard.slices);
     }
 
     if cut {
@@ -4327,7 +4329,8 @@ copy_selection_to_clipboard :: (editor: *Editor, buffer: *Buffer, cut := false, 
     }
 }
 
-paste_from_clipboard :: (editor: *Editor, buffer: *Buffer) {
+#scope_export
+sync_clipboard_with_system :: () {
     system_clipboard_text := os_clipboard_get_text();
 
     // Don't paste CRLF from other editors
@@ -4340,9 +4343,15 @@ paste_from_clipboard :: (editor: *Editor, buffer: *Buffer) {
         if clipboard.text free(clipboard.text);
         clipboard.text = system_clipboard_text;
         array_reset(*clipboard.slices);
+        add_to_clipboard_history(clipboard.text);
     } else {
         free(system_clipboard_text);
     }
+}
+
+#scope_file
+paste_from_clipboard :: (editor: *Editor, buffer: *Buffer) {
+    sync_clipboard_with_system();
 
     offset_delta := 0;
     active_editor_id := get_active_editor_id();
@@ -4842,7 +4851,7 @@ action_copy_current_line_info :: (using editor: *Editor, buffer: Buffer) {
     path_overwrite_separators(file_path, PATH_SEPARATOR);  // match the system separator
     coords := offset_to_real_coords(buffer, cursors[main_cursor].pos);
     line_info := tprint("%:%", file_path, coords.line + 1);
-    os_clipboard_set_text(line_info);
+    set_clipboard_text(line_info);
     add_success_message("String '%' copied to clipboard", line_info, dismiss_in_seconds = 5);
 }
 
@@ -4854,7 +4863,7 @@ action_copy_current_file_path :: (buffer_id: Buffer_Id) {
         return;
     }
 
-    os_clipboard_set_text(buffer.file.full_path);
+    set_clipboard_text(buffer.file.full_path);
 
     add_success_message("Copied file path to clipboard:\n%", buffer.file.full_path);
 }

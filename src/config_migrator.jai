@@ -561,6 +561,8 @@ ADDED_SETTINGS :: Added_Setting.[
     .{ 25, "line_endings",                                       "preserve  # options: lf, crlf, preserve" },
 
     .{ 27, "search_max_results",                                 "4000  # maximum number of workspace search results" },
+
+    .{ 28, "clipboard_history_size",                             "50  # maximum number of items in Paste From History, 0 to disable" },
 ];
 
 RENAMED_SETTINGS :: Renamed_Setting.[
@@ -756,6 +758,8 @@ ADDED_KEYBINDS :: Added_Keybind.[
     .{ 18, "editors", "reopen_closed_editor",                       "Ctrl-Shift-T",                 "Cmd-Shift-T" },
 
     .{ 23, "editors", "keep_editor",                                "Ctrl-Alt-S Enter",             "Cmd-Opt-S Enter" },
+
+    .{ 28, "editors", "paste_from_history",                         "Ctrl-Shift-V",                 "Cmd-Shift-V" },
 ];
 
 RENAMED_KEYBINDS :: Renamed_Keybind.[
@@ -1471,6 +1475,7 @@ show_pane_numbers:                               false
 show_tab_characters_in_selection:                true
 line_endings:                                    preserve  # options: lf, crlf, preserve
 search_max_results:                              4000  # maximum number of workspace search results
+clipboard_history_size:                          50  # maximum number of items in Paste From History, 0 to disable
 
 FOCUS_CONFIG
 
@@ -1623,6 +1628,7 @@ show_pane_numbers:                               false
 show_tab_characters_in_selection:                true
 line_endings:                                    preserve  # options: lf, crlf, preserve
 search_max_results:                              4000  # maximum number of workspace search results
+clipboard_history_size:                          50  # maximum number of items in Paste From History, 0 to disable
 
 FOCUS_CONFIG
 
@@ -2015,6 +2021,7 @@ show_pane_numbers:                               false
 show_tab_characters_in_selection:                true
 line_endings:                                    preserve  # options: lf, crlf, preserve
 search_max_results:                              4000  # maximum number of workspace search results
+clipboard_history_size:                          50  # maximum number of items in Paste From History, 0 to disable
 
 [[keymap]]
 # ...
@@ -2176,6 +2183,9 @@ Ctrl-F7                     line_endings_convert_buffer_to_crlf
 Ctrl-F8                     line_endings_convert_buffer_to_lf
 Ctrl-F9                     search_in_workspace
 Ctrl-F10                    save
+
+# Added after migration to version [!latest!]
+Ctrl-Shift-V                paste_from_history
 
 [open file dialog]
 F1                          open_directory_with_project_files
@@ -2351,6 +2361,7 @@ Ctrl-Alt-D ArrowUp          duplicate_editor_top
 Ctrl-Alt-D ArrowDown        duplicate_editor_bottom
 Ctrl-Shift-T                reopen_closed_editor
 Ctrl-Alt-S Enter            keep_editor
+Ctrl-Shift-V                paste_from_history
 
 [open file dialog]
 Tab                         open_directory

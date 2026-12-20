@@ -56,6 +56,7 @@ draw_frame :: () {
         case .commands_dialog;                  draw_commands_dialog();
         case .theme_dialog;                     draw_theme_dialog();
         case .language_dialog;                  draw_language_dialog();
+        case .paste_from_history_dialog;        draw_paste_from_history_dialog();
         case .kill_running_command_dialog;      draw_kill_running_command_dialog();
     }
 
@@ -227,7 +228,7 @@ draw_welcome_screen :: (main_area: Rect) {
                 version_ui_id := get_ui_id_from_loc();
                 clicked := maybe_set_hot_or_active(version_ui_id, version_rect, .PRESSABLE);
                 if clicked {
-                    os_clipboard_set_text(version_text);
+                    set_clipboard_text(version_text);
                     add_success_message("Version copied to clipboard", dismiss_in_seconds = 3);
                 }
                 if is_hovering_over(version_ui_id) then draw_tooltip_bottom_left("Click to copy to clipboard", Vector2.{ mouse.pointer.x, y });
@@ -2562,6 +2563,16 @@ draw_language_dialog :: () {
     draw_generic_choice_dialog(*language_dialog, Ui_Id.language_dialog, " Choose language syntax", draw_extra_entry_stuff);
 }
 
+draw_paste_from_history_dialog :: () {
+    draw_extra_entry_stuff :: (entry_ptr: *void, entry_rect: Rect, name_width: float, pen: Vector2, margin: float, padding: float) {
+        entry := cast(*Paste_From_History_Dialog.Entry) entry_ptr;
+        if entry.num_lines > 1 then draw_choice_entry_annotation(tprint("% lines", entry.num_lines), entry_rect, name_width, pen.y, margin, padding);
+    }
+
+    label := ifx paste_from_history_dialog.filtered.count || paste_from_history_dialog.input.text.count then " Paste from history" else " Clipboard history is empty";
+    draw_generic_choice_dialog(*paste_from_history_dialog, Ui_Id.paste_from_history_dialog, label, draw_extra_entry_stuff);
+}
+
 draw_commands_dialog :: () {
 
     draw_extra_entry_stuff :: (entry_ptr: *void, entry_rect: Rect, name_width: float, pen: Vector2, margin: float, padding: float) {
@@ -4136,6 +4147,7 @@ Ui_Id :: enum s64 {
     theme_dialog                :: -17;
     language_dialog             :: -18;
     color_picker_dialog         :: -19;
+    paste_from_history_dialog   :: -20;
 
     // The rest will be derived from loc
 }

@@ -221,6 +221,7 @@ clamp_config_values :: (new_config: *Config) {
 
     Clamp(*settings.tab_size, 1, 100);
     settings.search_max_results = max(settings.search_max_results, 1);
+    settings.clipboard_history_size = max(settings.clipboard_history_size, 0);
 
     Clamp(*settings.line_height_scale_percent,  50,  1000);
     Clamp(*settings.build_panel_height_percent, 10,  100);
@@ -983,6 +984,7 @@ Settings :: struct {
     persist_local_search_results                            := false;   @v2
     search_is_case_sensitive_when_uppercase_present         := false;   @v6
     search_max_results                                      := 4000;    @v27
+    clipboard_history_size                                  := 50;      @v28
     load_most_recent_project_on_start                       := false;   @v5
     build_panel_width_percent                               := 50;      @v2
     build_panel_height_percent                              := 50;      @v2

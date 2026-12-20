@@ -216,6 +216,7 @@ ACTIONS_EDITORS :: #run arrays_concat(ACTIONS_COMMON, string.[
     "toggle_indent_guides",
     "copy_current_line_info",
     "copy_current_file_path",
+    "paste_from_history",
 
     "indentation_detect_from_file_contents",
     "indentation_use_defaults_for_file",

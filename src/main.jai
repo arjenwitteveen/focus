@@ -238,6 +238,7 @@ main :: () {
                 case .kill_running_command_dialog;  handled = dialog_handle_event(*kill_running_command_dialog, event);
                 case .theme_dialog;                 handled = theme_dialog_handle_event(event);
                 case .language_dialog;              handled = language_dialog_handle_event(event);
+                case .paste_from_history_dialog;    handled = dialog_handle_event(*paste_from_history_dialog, event);
             }
 
             if !handled {
@@ -885,6 +886,7 @@ Active_Global_Widget :: enum {
     kill_running_command_dialog;
     theme_dialog;
     language_dialog;
+    paste_from_history_dialog;
 }
 
 Builtin_Theme :: struct {
@@ -968,6 +970,7 @@ focus_allocator: Allocator;
 #load "widgets/kill_running_command.jai";
 #load "widgets/theme_dialog.jai";
 #load "widgets/language_dialog.jai";
+#load "widgets/paste_from_history_dialog.jai";
 #load "widgets/color_preview.jai";
 #load "widgets/color_picker.jai";
 

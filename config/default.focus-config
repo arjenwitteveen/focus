@@ -71,6 +71,7 @@ save_current_buffer_on_build:                       false
 color_preview_popup:                                enabled  # options: enabled, minimized, disabled
 search_is_case_sensitive_when_uppercase_present:    true
 search_max_results:                                 4000  # maximum number of workspace search results
+clipboard_history_size:                             50  # maximum number of items in Paste From History, 0 to disable
 
 detect_indentation:                                 true
 indent_using:                                       spaces
@@ -259,6 +260,8 @@ Ctrl-Shift-,                duplicate_editor
 
 Ctrl-Shift-T                reopen_closed_editor
 Ctrl-Alt-S Enter            keep_editor
+
+Ctrl-Shift-V                paste_from_history
 
 Ctrl-N                      create_new_file
 Ctrl-Shift-N                create_new_file_in_side_pane

@@ -165,7 +165,7 @@ free_text_input :: (using input: *Text_Input) {
 copy :: (using input: Text_Input) {
     if !has_selection(cursor) return;
     left, right := get_selected_offsets(cursor);
-    os_clipboard_set_text(slice(to_string(text), left, right - left));
+    set_clipboard_text(slice(to_string(text), left, right - left));
 }
 
 paste :: (using input: *Text_Input) {
@@ -337,7 +337,7 @@ delete_to_end_of_line :: inline (using input: *Text_Input, copy_to_clipboard := 
 delete_selection :: inline (using input: *Text_Input, copy_to_clipboard := false) {
     left, right := get_selected_offsets(cursor);
     if right > left {
-        if copy_to_clipboard then os_clipboard_set_text(slice(to_string(text), left, right - left));
+        if copy_to_clipboard then set_clipboard_text(slice(to_string(text), left, right - left));
         delete_range(input, left, right);
     }
 

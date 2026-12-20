@@ -147,6 +147,7 @@ base_commands := #run -> [] Command {
         cmd( "Copy",                                            .copy,                                              .Single ),
         cmd( "Cut",                                             .cut,                                               .Single ),
         cmd( "Paste",                                           .paste,                                             .Single ),
+        cmd( "Paste From History",                              .paste_from_history,                                .Single ),
         cmd( "Undo",                                            .undo,                                              .Single ),
         cmd( "Redo",                                            .redo,                                              .Single ),
 
