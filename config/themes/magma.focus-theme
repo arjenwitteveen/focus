@@ -54,11 +54,11 @@ build_panel_title_bar:                  464646FF
 code_default:                           E1D3C1FF
 code_comment:                           8A8278FF
 code_type:                              CBA261FF
-code_function:                          D4AD8EFF
+code_function:                          D5B194FF
 code_punctuation:                       B1A699FF
 code_operation:                         B1A699FF
 code_string_literal:                    A3BE8CFF
-code_value:                             B48EADFF
+code_value:                             B12C99FF
 code_highlight:                         DC6320FF
 code_error:                             E6564FFF
 code_warning:                           E6C35CFF
@@ -93,7 +93,7 @@ bracket_highlight:                      CE935759
 indent_guide:                           59565380
 
 # Added after migration to version [17]
-active_pane_border:                     CE9357FF
+active_pane_border:                     CE935777
 
 # Added after migration to version [18]
 inactive_pane_dim_overlay:              0D0D0DFF
