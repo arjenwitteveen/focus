@@ -403,6 +403,24 @@ remove_crlf_in_place :: inline (str: *string) -> bytes_removed: s64 {
     return remove_crlf_in_place(cast(*[] u8) str);
 }
 
+// Returns the total size of the UTF-8 byte order mark(s) at the start of the text, or 0 if there are none
+get_utf8_bom_size :: (text: string) -> s32 {
+    size: s32 = 0;
+    while text.count - size >= 3 && text[size] == 0xEF && text[size + 1] == 0xBB && text[size + 2] == 0xBF {
+        size += 3;
+    }
+    return size;
+}
+
+// Keeps the data pointer intact, so that the memory can still be freed
+remove_utf8_bom_in_place :: (str: *string) {
+    bom_size := get_utf8_bom_size(str.*);
+    if bom_size == 0 return;
+
+    focus_memcpy(str.data, str.data + bom_size, str.count - bom_size);
+    str.count -= bom_size;
+}
+
 rescan_for_lines :: (buffer: *Buffer) {
     lock(*buffer.content_lock);
     rescan_for_lines_no_lock(*buffer.data);
@@ -837,6 +855,7 @@ save_buffer :: (using buffer: *Buffer) -> success: bool {
 
     buffer_settings := get_settings(buffer);
 
+    strip_utf8_bom(buffer);
     if buffer_settings.strip_trailing_whitespace_on_save != .disabled {
         strip_trailing_whitespace(buffer, except_lines_with_cursor = buffer_settings.strip_trailing_whitespace_on_save == .except_lines_with_cursor);
     }
@@ -919,6 +938,22 @@ delete_buffer_from_disk :: (using buffer: *Buffer) -> deleted: bool {
 
     if file_is_watched(file_path) then stop_watching_file(file_path);
     return true;
+}
+
+// We strip the BOM when loading files, but it could still end up in the buffer, e.g. when pasted
+strip_utf8_bom :: (buffer: *Buffer) {
+    bom_size := get_utf8_bom_size(to_string(buffer.bytes));
+    if bom_size == 0 return;
+
+    apply_buffer_edit_notifications(buffer.id);
+    remember_cursors_for_undo(buffer);
+
+    // Notify all editors, including the active one, so that all cursors are shifted
+    delete_range(buffer, .{ 0, bom_size },, current_editor_id = -1, current_buffer_id = buffer.id);
+    apply_buffer_edit_notifications(buffer.id);
+
+    rescan_for_lines(buffer);
+    refresh_all_editors_for_buffer(buffer.id);
 }
 
 strip_trailing_whitespace :: (using buffer: *Buffer, except_lines_with_cursor := false) {
@@ -1212,6 +1247,9 @@ get_buffer_contents_for_writing :: (buffer: Buffer) -> string /* temp */, is_crl
         is_crlf = false;
     }
 
+    // Never write the BOM ("save as" writes the contents without modifying the original buffer)
+    advance(*buffer_contents, get_utf8_bom_size(buffer_contents));
+
     return buffer_contents, is_crlf;
 }
 
@@ -1265,6 +1303,7 @@ load_buffer_data_from_file :: (path: string) -> success: bool, Buffer_Data {
 
     remember_last_mod_info(*buffer_data);
 
+    remove_utf8_bom_in_place(*file_data);
     buffer_data.bytes = from_view(to_bytes(file_data));
     bytes_removed := remove_crlf_in_place(*buffer_data.bytes);
     buffer_data.crlf = bytes_removed > 0;
@@ -1698,6 +1737,7 @@ reload_from_disk :: (buffer_id: Buffer_Id, force := false, show_user_messages :=
     }
     defer free(file_contents_str);
 
+    remove_utf8_bom_in_place(*file_contents_str);
     bytes_removed := remove_crlf_in_place(*file_contents_str);
     file_hash := calculate_hash(cast([] u8) file_contents_str);
 
