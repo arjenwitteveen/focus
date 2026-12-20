@@ -1,0 +1,115 @@
+[28]  # Version number. Do not delete.
+
+[colors]
+background0:                            525252FF
+background1:                            696969FF
+background2:                            7E7D7CFF
+background3:                            5E5E5EFF
+background4:                            696969FF
+selection_active:                       847A72B2
+selection_inactive:                     847A7273
+selection_highlight:                    847A7273
+search_result_active:                   D4601F8C
+search_result_inactive:                 CBA26138
+scrollbar:                              958F8B80
+scrollbar_hover:                        CD997399
+scrollbar_background:                   69696980
+cursor:                                 D49E6BFF
+cursor_inactive:                        D8DEE9FF
+paste_animation:                        D4601FFF
+splitter:                               696969FF
+splitter_hover:                         CD9973FF
+letter_highlight:                       ECA57EFF
+list_cursor_lite:                       D4601F1A
+list_cursor:                            D4601F40
+shadow_dark:                            15141459
+shadow_transparent:                     15141400
+text_input_label:                       A6A29CFF
+char_under_cursor:                      525252FF
+
+ui_default:                             EBE3D8FF
+ui_dim:                                 C5BFB7FF
+ui_neutral:                             7E7D7CFF
+ui_warning:                             E5AB6DFF
+ui_warning_dim:                         82521FFF
+ui_error:                               9C3A2EFF
+ui_error_bright:                        F1A19DFF
+ui_success:                             55703FFF
+
+region_scope_export:                    525252FF
+region_scope_file:                      5A5A5AFF
+region_scope_module:                    5F5B58FF
+region_header:                          7E7D7CFF
+region_success:                         546745FF
+region_warning:                         795228FF
+region_error:                           864139FF
+region_heredoc:                         464646FF
+
+build_panel_background:                 5E5E5EFF
+build_panel_scrollbar:                  958F8B80
+build_panel_scrollbar_hover:            CD997399
+build_panel_scrollbar_background:       69696980
+build_panel_title_bar:                  7E7D7CFF
+
+code_default:                           EBE3D8FF
+code_comment:                           AAA6A0FF
+code_type:                              D3B07AFF
+code_function:                          E0C9B5FF
+code_punctuation:                       C5BFB7FF
+code_operation:                         C5BFB7FF
+code_string_literal:                    A3BE8CFF
+code_value:                             C9AEC4FF
+code_highlight:                         ECA57EFF
+code_error:                             F1A19DFF
+code_warning:                           E6C35CFF
+code_keyword:                           DDAC86FF
+code_invalid:                           F1A19DFF
+code_multiline_string:                  A3BE8CFF
+code_raw_string:                        A3BE8CFF
+code_char_literal:                      A3BE8CFF
+code_identifier:                        EBE3D8FF
+code_note:                              ECA57EFF
+code_number:                            C9AEC4FF
+code_multiline_comment:                 AAA6A0FF
+code_modifier:                          DDAC86FF
+code_attribute:                         ECA57EFF
+code_enum_variant:                      CFB8C2FF
+code_macro:                             E0C9B5FF
+code_builtin_variable:                  C9AEC4FF
+code_builtin_function:                  E0C9B5FF
+code_builtin_exception:                 F1A19DFF
+code_directive:                         ECA57EFF
+code_directive_modifier:                ECA57EFF
+code_header1:                           ECA57EFF
+code_header2:                           DDAC86FF
+code_header3:                           D3B07AFF
+code_header4:                           E0C9B5FF
+code_header5:                           A3BE8CFF
+code_header6:                           C9AEC4FF
+
+# Added after migration to version [8]
+ruler:                                  958F8BFF
+bracket_highlight:                      D9842B59
+indent_guide:                           958F8B80
+
+# Added after migration to version [17]
+active_pane_border:                     D9842BFF
+
+# Added after migration to version [18]
+inactive_pane_dim_overlay:              212121FF
+
+# Added after migration to version [19]
+code_comment_highlight1:                ECA57EFF
+code_comment_highlight2:                F1A19DFF
+code_comment_highlight3:                D3B07AFF
+code_comment_highlight4:                C9AEC4FF
+
+# Added after migration to version [20]
+cursor_line_highlight:                  5E5E5EFF
+color_preview_title_bar:                7E7D7CFF
+
+# Added after migration to version [21]
+code_addition:                          96C369FF
+code_deletion:                          F1A19DFF
+region_addition:                        55703F59
+region_deletion:                        9C3A2E4C
