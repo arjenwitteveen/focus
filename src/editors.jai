@@ -57,6 +57,8 @@ editors_handle_file_drop :: (files: [] string) {
 }
 
 active_editor_handle_event :: (editor: *Editor, buffer: *Buffer, event: Input.Event, action: Action_Editors) -> handled: bool {
+    if action != .complete_word && action != cast(Action_Editors) INVALID_KEYMAP_ACTION then reset_word_completion();
+
     // Handle actions which work without an active editor first
     handled := true;
     if action == {
@@ -297,6 +299,7 @@ active_editor_handle_event :: (editor: *Editor, buffer: *Buffer, event: Input.Ev
             case .indent;                              indent_lines                     (editor, buffer); keep_selection = true;
             case .unindent;                            unindent_lines                   (editor, buffer); keep_selection = true;
             case .autoindent_region;                   autoindent_region                (editor, buffer); keep_selection = true;
+            case .complete_word;                       if !complete_word(editor, buffer) then indent_or_tab(editor, buffer); keep_selection = true;
 
             case .toggle_comment;                      toggle_comment                   (editor, buffer); keep_selection = true;
             case .toggle_block_comment;                toggle_block_comment             (editor, buffer); keep_selection = true;
@@ -380,6 +383,8 @@ active_editor_handle_event :: (editor: *Editor, buffer: *Buffer, event: Input.Ev
 }
 
 active_editor_type_char :: (char: u32) {
+    reset_word_completion();
+
     editor, buffer := get_active_editor_and_buffer();
     if !editor return;
 
@@ -3003,6 +3008,8 @@ action_scroll_viewport :: (action: Action_Editors, event: Input.Event, editor: E
     activate_hold_action(action, event);
 }
 
+#scope_export
+
 cursors_match :: (c1: Array(Cursor), c2: [] Cursor) -> bool {
     if c1.count != c2.count return false;
 
@@ -3041,6 +3048,8 @@ undo :: (editor: *Editor, buffer: *Buffer) {
 
     editor.cursor_moved = true;
 }
+
+#scope_file
 
 redo :: (editor: *Editor, buffer: *Buffer) {
     if buffer.redos.count == 0 return;
@@ -3083,6 +3092,7 @@ new_edit_group_required_for_action :: (action: Action_Editors, cursor: Cursor) -
         case .toggle_comment;                       return true;
         case .toggle_block_comment;                 return true;
         case .indent_or_go_to_next_tabstop;         return true;
+        case .complete_word;                        return true;
         case .indent;                               return true;
         case .unindent;                             return true;
         case .duplicate_lines;                      return true;

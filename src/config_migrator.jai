@@ -760,6 +760,7 @@ ADDED_KEYBINDS :: Added_Keybind.[
     .{ 23, "editors", "keep_editor",                                "Ctrl-Alt-S Enter",             "Cmd-Opt-S Enter" },
 
     .{ 28, "editors", "paste_from_history",                         "Ctrl-Shift-V",                 "Cmd-Shift-V" },
+    .{ 28, "editors", "complete_word",                              "Tab",                          "Tab" },
 ];
 
 RENAMED_KEYBINDS :: Renamed_Keybind.[
@@ -2186,6 +2187,7 @@ Ctrl-F10                    save
 
 # Added after migration to version [!latest!]
 Ctrl-Shift-V                paste_from_history
+Tab                         complete_word
 
 [open file dialog]
 F1                          open_directory_with_project_files
@@ -2362,6 +2364,7 @@ Ctrl-Alt-D ArrowDown        duplicate_editor_bottom
 Ctrl-Shift-T                reopen_closed_editor
 Ctrl-Alt-S Enter            keep_editor
 Ctrl-Shift-V                paste_from_history
+Tab                         complete_word
 
 [open file dialog]
 Tab                         open_directory

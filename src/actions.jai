@@ -179,6 +179,7 @@ ACTIONS_EDITORS :: #run arrays_concat(ACTIONS_COMMON, string.[
     "unindent",
     "indent",
     "autoindent_region",
+    "complete_word",
     "save",
     "save_as",
     "save_all",
