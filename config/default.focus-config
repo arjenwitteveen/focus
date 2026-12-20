@@ -49,6 +49,7 @@ copy_whole_line_without_selection:                  false
 line_wrap_is_on_by_default:                         false
 show_line_numbers:                                  false
 show_ruler_at_column:                               0
+fill_column:                                        80  # maximum line width used by fill_paragraph
 colored_titlebar:                                   true   # Windows 11+ only
 dark_titlebar:                                      false  # Windows only
 hide_mouse_when_typing:                             false
@@ -190,6 +191,9 @@ Alt-ArrowDown               move_selected_lines_down
 
 Ctrl-J                      join_lines
 Ctrl-Shift-J                join_lines_no_spaces_in_between
+
+Alt-Q                       fill_paragraph
+Alt-Shift-Q                 unfill_paragraph
 
 Ctrl-U                      change_case_cycle
 

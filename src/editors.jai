@@ -339,6 +339,8 @@ active_editor_handle_event :: (editor: *Editor, buffer: *Buffer, event: Input.Ev
 
             case .join_lines;                          join_lines                       (editor, buffer);                  keep_selection = true;
             case .join_lines_no_spaces_in_between;     join_lines                       (editor, buffer, in_between = ""); keep_selection = true;
+            case .fill_paragraph;                      fill_paragraph                   (editor, buffer);                  keep_selection = true;
+            case .unfill_paragraph;                    fill_paragraph                   (editor, buffer, unfill = true);   keep_selection = true;
 
             case .sort_lines;                          sort_lines                       (editor, buffer);                  keep_selection = true;
 
@@ -3106,6 +3108,8 @@ new_edit_group_required_for_action :: (action: Action_Editors, cursor: Cursor) -
         case .delete_right_by_character_type_fast;  return true;
         case .join_lines;                           return true;
         case .join_lines_no_spaces_in_between;      return true;
+        case .fill_paragraph;                       return true;
+        case .unfill_paragraph;                     return true;
     }
 
     return false;

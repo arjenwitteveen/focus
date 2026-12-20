@@ -924,6 +924,7 @@ focus_allocator: Allocator;
 #load "layout.jai";
 #load "editors.jai";
 #load "word_completion.jai";
+#load "fill_paragraph.jai";
 #load "buffer.jai";
 #load "build_system.jai";
 #load "draw.jai";

@@ -563,6 +563,7 @@ ADDED_SETTINGS :: Added_Setting.[
     .{ 27, "search_max_results",                                 "4000  # maximum number of workspace search results" },
 
     .{ 28, "clipboard_history_size",                             "50  # maximum number of items in Paste From History, 0 to disable" },
+    .{ 28, "fill_column",                                        "80  # maximum line width used by fill_paragraph" },
 ];
 
 RENAMED_SETTINGS :: Renamed_Setting.[
@@ -761,6 +762,8 @@ ADDED_KEYBINDS :: Added_Keybind.[
 
     .{ 28, "editors", "paste_from_history",                         "Ctrl-Shift-V",                 "Cmd-Shift-V" },
     .{ 28, "editors", "complete_word",                              "Tab",                          "Tab" },
+    .{ 28, "editors", "fill_paragraph",                             "Alt-Q",                        "Opt-Q" },
+    .{ 28, "editors", "unfill_paragraph",                           "Alt-Shift-Q",                  "Opt-Shift-Q" },
 ];
 
 RENAMED_KEYBINDS :: Renamed_Keybind.[
@@ -1477,6 +1480,7 @@ show_tab_characters_in_selection:                true
 line_endings:                                    preserve  # options: lf, crlf, preserve
 search_max_results:                              4000  # maximum number of workspace search results
 clipboard_history_size:                          50  # maximum number of items in Paste From History, 0 to disable
+fill_column:                                     80  # maximum line width used by fill_paragraph
 
 FOCUS_CONFIG
 
@@ -1630,6 +1634,7 @@ show_tab_characters_in_selection:                true
 line_endings:                                    preserve  # options: lf, crlf, preserve
 search_max_results:                              4000  # maximum number of workspace search results
 clipboard_history_size:                          50  # maximum number of items in Paste From History, 0 to disable
+fill_column:                                     80  # maximum line width used by fill_paragraph
 
 FOCUS_CONFIG
 
@@ -2023,6 +2028,7 @@ show_tab_characters_in_selection:                true
 line_endings:                                    preserve  # options: lf, crlf, preserve
 search_max_results:                              4000  # maximum number of workspace search results
 clipboard_history_size:                          50  # maximum number of items in Paste From History, 0 to disable
+fill_column:                                     80  # maximum line width used by fill_paragraph
 
 [[keymap]]
 # ...
@@ -2188,6 +2194,8 @@ Ctrl-F10                    save
 # Added after migration to version [!latest!]
 Ctrl-Shift-V                paste_from_history
 Tab                         complete_word
+Alt-Q                       fill_paragraph
+Alt-Shift-Q                 unfill_paragraph
 
 [open file dialog]
 F1                          open_directory_with_project_files
@@ -2365,6 +2373,8 @@ Ctrl-Shift-T                reopen_closed_editor
 Ctrl-Alt-S Enter            keep_editor
 Ctrl-Shift-V                paste_from_history
 Tab                         complete_word
+Alt-Q                       fill_paragraph
+Alt-Shift-Q                 unfill_paragraph
 
 [open file dialog]
 Tab                         open_directory

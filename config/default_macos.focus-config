@@ -49,6 +49,7 @@ max_editor_width:                                   -1
 line_wrap_is_on_by_default:                         false
 show_line_numbers:                                  false
 show_ruler_at_column:                               0
+fill_column:                                        80  # maximum line width used by fill_paragraph
 colored_titlebar:                                   true
 dark_titlebar:                                      false
 hide_mouse_when_typing:                             false
@@ -186,6 +187,9 @@ Opt-ArrowDown                   move_selected_lines_down
 
 Cmd-J                           join_lines
 Cmd-Shift-J                     join_lines_no_spaces_in_between
+
+Opt-Q                           fill_paragraph
+Opt-Shift-Q                     unfill_paragraph
 
 Cmd-U                           change_case_cycle
 

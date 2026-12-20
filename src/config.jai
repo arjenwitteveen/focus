@@ -220,6 +220,7 @@ clamp_config_values :: (new_config: *Config) {
     settings := *new_config.settings;
 
     Clamp(*settings.tab_size, 1, 100);
+    settings.fill_column = max(settings.fill_column, 1);
     settings.search_max_results = max(settings.search_max_results, 1);
     settings.clipboard_history_size = max(settings.clipboard_history_size, 0);
 
@@ -1030,6 +1031,7 @@ Settings :: struct {
     max_editor_width                                        := -1;                                                  @v1  @overridable
     line_wrap_is_on_by_default                              := false;                                               @v1  @overridable
     show_ruler_at_column                                    := 0;                                                   @v7  @overridable
+    fill_column                                             := 80;                                                  @v28 @overridable
     draw_indent_guides                                      := false;                                               @v2  @overridable
     auto_surround_with_brackets_and_quotes                  := false;                                               @v2  @overridable
     auto_close_brackets                                     := false;                                               @v1  @overridable

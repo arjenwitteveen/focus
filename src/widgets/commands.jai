@@ -215,6 +215,8 @@ base_commands := #run -> [] Command {
 
         cmd( "Join Lines",                                      .join_lines,                                        .Single ),
         cmd( "Join Lines (no spaces in between)",               .join_lines_no_spaces_in_between,                   .Single ),
+        cmd( "Fill Paragraph",                                  .fill_paragraph,                                    .Single ),
+        cmd( "Unfill Paragraph",                                .unfill_paragraph,                                  .Single ),
 
         cmd( "Sort Lines",                                      .sort_lines,                                        .Single ),
 
