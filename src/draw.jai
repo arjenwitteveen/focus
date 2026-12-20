@@ -194,7 +194,6 @@ draw_welcome_screen :: (main_area: Rect) {
     logo_rect.h = logo_rect.w;
     logo_rect.x = (logo_area.w - logo_rect.w) / 2;
 
-    margin      := logo_rect.x;
     shrink_step := logo_rect.w / 6.5;
 
     // Draw the left part
@@ -257,32 +256,31 @@ draw_welcome_screen :: (main_area: Rect) {
             .{ .search_in_workspace,                  "Search In Workspace" },
         ];
 
-        right_area = shrink(right_area, margin);
-
         padding_v := floor(4 * dpi_scale);
         padding_h := floor(6 * dpi_scale);
-        align_x := right_area.w - (right_area.w / GOLDEN_RATIO);
 
-        key_height  := cast(float) get_font(.ui).character_height + 2 * padding_v;
-        line_height := max(key_height * 2, (logo_rect.h - key_height * SHORTCUTS_TO_DISPLAY.count) / (SHORTCUTS_TO_DISPLAY.count - 1) + key_height);
-        line_height = min(line_height, key_height * 3);
+        font       := get_font(.ui);
+        key_height := cast(float) font.character_height + 2 * padding_v;
+        plus_width := cast(float) Simp.get_text_width(font, "+");
+        padding_between_parts := plus_width + 2 * padding_h;
+        column_gap := padding_between_parts + padding_h * 10;
 
-        total_height := line_height * SHORTCUTS_TO_DISPLAY.count - key_height;
+        // Collect the commands which have a keybind and measure them, so that we can center the list as a whole
+        Row :: struct { key_sequence: [][] string; key_sequence_width: float; description: string; }
 
-        x := right_area.x;
-        y := logo_rect.y + logo_rect.h - key_height - (logo_rect.h - total_height) / 2;
+        rows: [..] Row;
+        rows.allocator = temp;
+        max_key_sequence_width := 0.0;
+        max_description_width  := 0.0;
 
         for shortcut : SHORTCUTS_TO_DISPLAY {
             key_sequence_strings := get_first_matching_key_sequence_from_action(shortcut.action);
+            if !key_sequence_strings continue;
 
-            // Figure out key sequence width for aligning right
             key_sequence_width := 0.0;
-            plus_width  := cast(float) Simp.get_text_width(get_font(.ui), "+");
-            padding_between_parts := plus_width + 2 * padding_h;
-
             for combo_strings: key_sequence_strings {
                 for combo_strings {
-                    key_sequence_width += xx Simp.get_text_width(get_font(.ui), it) + 2 * padding_h;
+                    key_sequence_width += xx Simp.get_text_width(font, it) + 2 * padding_h;
                     if it_index < combo_strings.count - 1 {
                         key_sequence_width += plus_width + 2 * padding_h;
                     }
@@ -293,29 +291,42 @@ draw_welcome_screen :: (main_area: Rect) {
                 }
             }
 
-            x = right_area.x + align_x - key_sequence_width;
-            text_y := y + padding_v * 1.5;
+            max_key_sequence_width = max(max_key_sequence_width, key_sequence_width);
+            max_description_width  = max(max_description_width, cast(float) Simp.get_text_width(font, shortcut.description));
+            array_add(*rows, .{ key_sequence_strings, key_sequence_width, shortcut.description });
+        }
 
-            for combo_strings: key_sequence_strings {
-                for combo_strings {
-                    x += draw_keycap(get_font(.ui), it, .{x, y}, key_height, text_y, padding_h);
-                    if it_index < combo_strings.count - 1 {
-                        Simp.draw_text(get_font(.ui), xx (x + padding_h), xx text_y, "+", xx Color.UI_DEFAULT);
-                        x += plus_width + 2 * padding_h;
+        if rows {
+            line_height := max(key_height * 2, (logo_rect.h - key_height * rows.count) / max(rows.count - 1, 1) + key_height);
+            line_height = min(line_height, key_height * 3);
+
+            total_height := line_height * (rows.count - 1) + key_height;
+            total_width  := max_key_sequence_width + column_gap + max_description_width;
+
+            // Keys are aligned to the right and descriptions to the left of the column gap
+            keys_right := right_area.x + max(floor((right_area.w - total_width) / 2), 0) + max_key_sequence_width;
+            y := floor(logo_rect.y + (logo_rect.h + total_height) / 2 - key_height);
+
+            for row : rows {
+                x := keys_right - row.key_sequence_width;
+                text_y := y + padding_v * 1.5;
+
+                for combo_strings: row.key_sequence {
+                    for combo_strings {
+                        x += draw_keycap(font, it, .{x, y}, key_height, text_y, padding_h);
+                        if it_index < combo_strings.count - 1 {
+                            Simp.draw_text(font, xx (x + padding_h), xx text_y, "+", xx Color.UI_DEFAULT);
+                            x += plus_width + 2 * padding_h;
+                        }
                     }
+
+                    x += padding_between_parts;
                 }
 
-                x += padding_between_parts;
+                Simp.draw_text(font, xx (keys_right + column_gap), xx text_y, row.description, xx Color.UI_DEFAULT);
+
+                y -= line_height;
             }
-
-            if !key_sequence_strings {
-                Simp.draw_text(get_font(.ui), xx (x - padding_h), xx text_y, "-", xx Color.UI_DEFAULT);
-                x += padding_between_parts;
-            }
-
-            Simp.draw_text(get_font(.ui), xx (x + padding_h * 10), xx text_y, shortcut.description, xx Color.UI_DEFAULT);
-
-            y -= line_height;
         }
     }
 
