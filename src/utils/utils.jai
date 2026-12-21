@@ -182,6 +182,90 @@ bmh_find_index_from_left :: (s: string, needle: string, start_index := 0, skip_t
     return -1;
 }
 
+// Substring search that checks 16 candidate positions at a time by comparing the first and last needle bytes
+// using SSE2, then verifies the candidates. Much faster than BMH for short needles, where BMH can barely skip.
+// Falls back to BMH for the tail and on non-x64 CPUs. In the case-insensitive case the needle must be lowercased.
+fast_find_index_from_left :: (s: string, needle: string, start_index := 0, skip_table: [] s32, $case_sensitive: bool) -> s64 {
+    #if CPU == .X64 {
+        if !needle return -1;
+
+        last   := needle.count - 1;
+        last_i := s.count - needle.count;  // last valid match start
+        i      := start_index;
+
+        if i + 15 <= last_i {
+            first_char := needle[0];
+            last_char  := needle[last];
+
+            // Setting the 0x20 bit folds ASCII uppercase letters into lowercase ones
+            first_fold: u8 = 0;
+            last_fold:  u8 = 0;
+            #if !case_sensitive {
+                if is_lower(first_char) then first_fold = 0x20;
+                if is_lower(last_char)  then last_fold  = 0x20;
+            }
+
+            first_chars, last_chars, first_folds, last_folds: [16] u8 = ---;
+            for 0 .. 15 {
+                first_chars[it] = first_char;
+                last_chars[it]  = last_char;
+                first_folds[it] = first_fold;
+                last_folds[it]  = last_fold;
+            }
+            p_first_chars := first_chars.data;
+            p_last_chars  := last_chars.data;
+            p_first_folds := first_folds.data;
+            p_last_folds  := last_folds.data;
+
+            #asm {
+                movdqu.x v_first:,      [p_first_chars];
+                movdqu.x v_last:,       [p_last_chars];
+                movdqu.x v_first_fold:, [p_first_folds];
+                movdqu.x v_last_fold:,  [p_last_folds];
+            }
+
+            while i + 15 <= last_i {
+                block_first := s.data + i;
+                block_last  := s.data + i + last;
+                mask: u32 = ---;
+                #asm {
+                    movdqu.x   a:, [block_first];
+                    movdqu.x   b:, [block_last];
+                    por.x      a, v_first_fold;
+                    por.x      b, v_last_fold;
+                    pcmpeqb.x  a, v_first;
+                    pcmpeqb.x  b, v_last;
+                    pand.x     a, b;
+                    pmovmskb.x mask, a;
+                }
+
+                while mask {
+                    bit: u32 = ---;
+                    #asm { bsf.d bit, mask; }
+                    mask &= mask - 1;
+
+                    candidate := i + cast(s64) bit;
+                    // First and last bytes already match, check the ones in between
+                    j := 1;
+                    #if case_sensitive {
+                        while j < last && s[candidate + j] == needle[j]  j += 1;
+                    } else {
+                        while j < last && to_lower(s[candidate + j]) == needle[j]  j += 1;
+                    }
+                    if j >= last return candidate;
+                }
+
+                i += 16;
+            }
+        }
+
+        // Fewer than 16 candidate positions left
+        return bmh_find_index_from_left(s, needle, i, skip_table, case_sensitive);
+    } else {
+        return bmh_find_index_from_left(s, needle, start_index, skip_table, case_sensitive);
+    }
+}
+
 kmp_build_prefix_table :: (needle: string) -> [] int {
     if !needle return .[];
 

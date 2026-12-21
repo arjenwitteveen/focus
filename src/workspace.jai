@@ -117,6 +117,7 @@ start_workspace_scan :: () {
 
     file_list_ready = false;
     workspace_scan_complete = false;
+    scan_start_time = current_time_monotonic();
 
     // Get the list of all files in the project asynchronously (depending on the size it can cause a startup delay otherwise)
     file_list_thread_group = Thread_Group.{};  // if we don't do this it can't be reused
@@ -222,6 +223,9 @@ workspace_update :: () {
         if num_jobs_completed >= num_jobs_to_complete {
             shutdown(*scanner_thread_group);
             scanner_thread_group = Thread_Group.{};
+
+            scan_ms := to_float64_seconds(current_time_monotonic() - scan_start_time) * 1000;
+            log("Workspace scan: % files in % ms\n", files_to_scan.count, formatFloat(scan_ms, trailing_width = 1));
 
             complete_workspace_scan();
 
@@ -453,6 +457,7 @@ files_to_scan: [..] string;
 file_list_table: Table(string, bool);  // to avoid duplicates
 
 file_list_ready       := false;
+scan_start_time:      Apollo_Time;
 num_jobs_to_complete  := 0;
 num_jobs_completed    := 0;
 

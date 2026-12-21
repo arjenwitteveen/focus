@@ -1310,7 +1310,10 @@ load_buffer_data_from_file :: (path: string) -> success: bool, Buffer_Data {
     buffer_data.hash = calculate_hash(to_view(buffer_data.bytes));
 
     rescan_for_lines_no_lock(*buffer_data);
-    retokenize_no_lock(*buffer_data);
+
+    // Tokenizing is deferred until the buffer is first drawn (see buffer_needs_tokenizing).
+    // Most scanned files are never displayed, and file watcher reloads of open buffers discard the tokens anyway.
+    buffer_data.needs_tokenizing = true;
 
     return true, buffer_data;
 }

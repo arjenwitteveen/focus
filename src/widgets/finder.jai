@@ -168,11 +168,8 @@ finder_update :: () {
 
             // Received all data, collect all results for displaying
             total_results := 0;
-            result_limit_reached = false;
-            for request.completed_tasks {
-                total_results += it.results.count;
-                if it.results.count == it.max_results then result_limit_reached = true;
-            }
+            for request.completed_tasks  total_results += it.results.count;
+            result_limit_reached = request.completed_tasks.count > 0 && total_results >= request.completed_tasks[0].shared.max_results;
 
             array_resize(*results, total_results, initialize = false);
             i := 0;
@@ -395,13 +392,13 @@ start_new_search :: (force := false) {
         return;
     }
 
-    max_results := context.config.settings.search_max_results;
-    num_tasks := min(num_threads, buffer_ptrs_snapshot.count, max_results);
-    buffers_per_task := buffer_ptrs_snapshot.count / num_tasks;
-    extra_buffers := buffer_ptrs_snapshot.count % num_tasks;
-    results_per_task := max_results / num_tasks;
-    extra_results := max_results % num_tasks;
-    buffer_start_index := 0;
+    num_tasks := min(num_threads, buffer_ptrs_snapshot.count);
+
+    // All tasks of this request pull buffers from a shared queue and share one result limit,
+    // so that the work is balanced and the limit applies to the request as a whole
+    shared := New(Search_Shared_State);
+    shared.max_results = context.config.settings.search_max_results;
+    shared.num_tasks_alive = num_tasks;
 
     task_needle := request.needle;
     if !request.case_sensitive && !request.regex_search {
@@ -416,23 +413,17 @@ start_new_search :: (force := false) {
         task.exclude = copy_string(request.exclude);
         task.skip_table = array_copy(request.skip_table);
         task.buffer_ptrs_snapshot = buffer_ptrs_snapshot;
-        task.buffer_start_index = buffer_start_index;
-        task.buffer_end_index   = buffer_start_index + buffers_per_task - 1;
-        if it < extra_buffers then task.buffer_end_index += 1;
+        task.shared = shared;
         task.case_sensitive = request.case_sensitive;
         task.whole_word = request.whole_word;
         task.regex_search = request.regex_search;
-        task.max_results = results_per_task + (ifx it < extra_results then 1 else 0);
         task.results.allocator = focus_allocator;
-        array_reserve(*task.results, task.max_results);
         task.config_snapshot = acquire_current_config_snapshot();
 
         begin_buffer_snapshot_use();
         array_add(*outstanding_tasks, task);
         add_work(*thread_group, task, needle);
         request.num_tasks_left += 1;  // only modified in the main thread so no atomics needed
-
-        buffer_start_index = task.buffer_end_index + 1;
     }
 
     request.in_progress = request.num_tasks_left > 0;
@@ -459,33 +450,38 @@ search_threadproc :: (group: *Thread_Group, thread: *Thread, work: *void) -> Thr
     includes := parse_finder_file_filters(include);
     excludes := parse_finder_file_filters(exclude);
 
-    for buffer : array_view(buffer_ptrs_snapshot, buffer_start_index, buffer_end_index - buffer_start_index + 1) {
-        if search_task_is_stale(task) break;
+    while !search_task_is_stale(task) && !task_result_limit_reached(task) {
+        // Grab the next chunk of buffers from the shared queue
+        chunk_start := atomic_add(*shared.next_buffer_index, BUFFERS_PER_CHUNK);
+        if chunk_start >= buffer_ptrs_snapshot.count break;
+        chunk_count := min(BUFFERS_PER_CHUNK, buffer_ptrs_snapshot.count - chunk_start);
 
-        // Make sure the buffer contents doesn't change while we're scanning it
-        lock(*buffer.content_lock);
-        defer unlock(*buffer.content_lock);
+        for buffer : array_view(buffer_ptrs_snapshot, chunk_start, chunk_count) {
+            if search_task_is_stale(task) || task_result_limit_reached(task) break;
 
-        // Search in buffer
-        if (buffer.deleted && !buffer.modified) || buffer.binary || buffer.internal  continue;  // do not search
-        path := ifx buffer.has_file then buffer.file.full_path else "";
-        if includes && !finder_path_matches_any(path, includes) continue;
-        if excludes &&  finder_path_matches_any(path, excludes) continue;
+            // Make sure the buffer contents doesn't change while we're scanning it
+            lock(*buffer.content_lock);
+            defer unlock(*buffer.content_lock);
 
-        // Sort key parts
-        member_order := min(buffer.file.workspace_member_index.(int) + 2, 127);
-        member_part:    u64 = (cast,trunc(u64) member_order) << 56;
-        buffer_id_part: u64 = (cast,trunc(u64) (buffer_start_index + it_index))  << 32;
-        if buffer.modified || buffer.modified_on_disk then member_part = 0;  // make sure modified buffers are on top
-        buffer_sort_key: u64 = member_part | buffer_id_part;
+            // Search in buffer
+            if (buffer.deleted && !buffer.modified) || buffer.binary || buffer.internal  continue;  // do not search
+            path := ifx buffer.has_file then buffer.file.full_path else "";
+            if includes && !finder_path_matches_any(path, includes) continue;
+            if excludes &&  finder_path_matches_any(path, excludes) continue;
 
-        if regex_search {
-            find_all_using_regex(task, regex, buffer, buffer_sort_key);
-        } else {
-            find_all(task, buffer, buffer_sort_key);
+            // Sort key parts
+            member_order := min(buffer.file.workspace_member_index.(int) + 2, 127);
+            member_part:    u64 = (cast,trunc(u64) member_order) << 56;
+            buffer_id_part: u64 = (cast,trunc(u64) (chunk_start + it_index))  << 32;
+            if buffer.modified || buffer.modified_on_disk then member_part = 0;  // make sure modified buffers are on top
+            buffer_sort_key: u64 = member_part | buffer_id_part;
+
+            if regex_search {
+                find_all_using_regex(task, regex, buffer, buffer_sort_key);
+            } else {
+                find_all(task, buffer, buffer_sort_key);
+            }
         }
-
-        if results.count == max_results break;
     }
 
     return .CONTINUE;  // we want to reuse this thread for future searches
@@ -565,6 +561,7 @@ find_all_using_regex :: (using task: *Search_Task, regex: re.Regexp, buffer: Buf
         if count == 0 || starts_with(buffer_str, #char "\n") then advance_to_next_line(*buffer_str);  // some matches could be of 0 length, which is valid, skip to the next line in this case, because otherwise we could have to look at every byte and that takes too long
 
         // Valid result, add to the list
+        if !claim_result_slot(task) break;
         result := array_add(*results);
         result.buffer_id    = xx buffer.id;
         result.match_offset = xx offset;
@@ -572,8 +569,6 @@ find_all_using_regex :: (using task: *Search_Task, regex: re.Regexp, buffer: Buf
 
         offset_part: u64 = (cast,trunc(u64) offset) << 0;
         result.sort_key = buffer_sort_key | offset_part;
-
-        if results.count == max_results break;
     }
 }
 
@@ -591,9 +586,9 @@ find_all :: (using task: *Search_Task, buffer: Buffer, buffer_sort_key: u64) {
 
         while offset < batch_end {
             if case_sensitive {
-                offset = inline bmh_find_index_from_left(scan_str, needle, start_index = offset, skip_table, case_sensitive = true);
+                offset = inline fast_find_index_from_left(scan_str, needle, start_index = offset, skip_table, case_sensitive = true);
             } else {
-                offset = inline bmh_find_index_from_left(scan_str, needle, start_index = offset, skip_table, case_sensitive = false);
+                offset = inline fast_find_index_from_left(scan_str, needle, start_index = offset, skip_table, case_sensitive = false);
             }
             if offset < 0 {
                 offset = batch_end;
@@ -601,6 +596,7 @@ find_all :: (using task: *Search_Task, buffer: Buffer, buffer_sort_key: u64) {
             }
             if whole_word && !is_whole_word(buffer_str, offset, needle.count) { offset += needle.count; continue; }
 
+            if !claim_result_slot(task) return;
             result := array_add(*results);
             result.buffer_id    = xx buffer.id;
             result.match_offset = xx offset;
@@ -608,8 +604,6 @@ find_all :: (using task: *Search_Task, buffer: Buffer, buffer_sort_key: u64) {
 
             offset_part: u64 = (cast,trunc(u64) offset) << 0;
             result.sort_key = buffer_sort_key | offset_part;
-
-            if results.count == max_results return;
 
             offset += needle.count;
         }
@@ -652,6 +646,15 @@ search_task_is_stale :: inline (task: *Search_Task) -> bool {
     return task.request_id != atomic_load(*finder.request.id);
 }
 
+task_result_limit_reached :: inline (task: *Search_Task) -> bool {
+    return atomic_load(*task.shared.num_results) >= task.shared.max_results;
+}
+
+// Reserves room for one more result in the request-wide limit. Returns false if the limit has been reached
+claim_result_slot :: inline (task: *Search_Task) -> bool {
+    return atomic_add(*task.shared.num_results, 1) < task.shared.max_results;
+}
+
 free_task :: (task: *Search_Task) {
     found, index := array_find(outstanding_tasks, task);
     assert(found);
@@ -664,6 +667,11 @@ free_task :: (task: *Search_Task) {
     array_free(task.results);
     release_config_snapshot(task.config_snapshot);
     end_buffer_snapshot_use();
+
+    // The shared state is only touched by the main thread here, after the task has completed
+    task.shared.num_tasks_alive -= 1;
+    if task.shared.num_tasks_alive <= 0 then free(task.shared);
+
     free(task);
 }
 
@@ -764,16 +772,24 @@ Search_Task :: struct {
     whole_word: bool;
     regex_search: bool;
 
-    // Will search in these buffers
+    // Will search in these buffers, taking them from the shared queue
     buffer_ptrs_snapshot: [] *Buffer;
-    buffer_start_index: s64;
-    buffer_end_index:   s64;
+    shared: *Search_Shared_State;
 
-    max_results: s64;
     results: [..] Search_Result;  // filled by the worker thread
 
     config_snapshot: *Config_Snapshot;
 }
+
+// State shared by all tasks of the same request
+Search_Shared_State :: struct {
+    next_buffer_index: s64;  // atomic: index of the next unclaimed buffer in the snapshot
+    num_results:       s64;  // atomic: number of claimed result slots (may exceed max_results)
+    max_results:       s64;
+    num_tasks_alive:   s64;  // main thread only
+}
+
+BUFFERS_PER_CHUNK :: 8;  // small chunks keep threads busy when a few buffers are much bigger than the rest
 
 outstanding_tasks: [..] *Search_Task;
 
