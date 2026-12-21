@@ -294,6 +294,7 @@ Cmd-Opt-F                       search_in_buffer
 Cmd-Shift-F                     search_in_workspace
 
 Cmd-Opt-P                       switch_to_project
+Cmd-Opt-Shift-P                 open_directory_as_workspace
 
 Cmd-P                           open_file_by_name
 Cmd-O                           navigate_to_file

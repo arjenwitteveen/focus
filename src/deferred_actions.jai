@@ -20,6 +20,16 @@ defer_action_switch_to_project :: (path: string) {
     defer_action_save_all_buffers();
 }
 
+defer_action_open_directory_as_workspace :: (path: string) {
+    clear_action_queue();
+    push_action(.reload_workspace, .{ type = .reload_workspace, reload_workspace = .{ automatic = false } });
+    push_action(.open_directory_as_workspace, .{ type = .open_directory_as_workspace, open_directory_as_workspace = .{ path = copy_string(path) } });
+    push_action(.abort_workspace_scanning);
+    push_action(.wait_for_killed_command_to_stop);
+    push_action(.kill_running_command);
+    defer_action_save_all_buffers();
+}
+
 defer_action_reload_workspace :: (automatic: bool) {
     clear_action_queue();
     push_action(.reload_workspace, .{ type = .reload_workspace, reload_workspace = .{ automatic = automatic } });
@@ -168,6 +178,7 @@ execute_top_action :: () -> Action_Result {
         case .kill_running_command;                     return execute_kill_running_command(action);
         case .load_project_config;                      return execute_load_project_config(action);
         case .close_project;                            return execute_close_project(action);
+        case .open_directory_as_workspace;              return execute_open_directory_as_workspace(action);
         case .refresh_config_or_theme;                  return execute_refresh_config_or_theme(action);
         case .reload_workspace;                         return execute_reload_workspace(action);
         case .build_command;                            return execute_build_command(action);
@@ -194,6 +205,10 @@ remove_top_action :: () {
 
         case .refresh_config_or_theme;
             using action.details.refresh_config_or_theme;
+            if path { free(path); path = ""; }
+
+        case .open_directory_as_workspace;
+            using action.details.open_directory_as_workspace;
             if path { free(path); path = ""; }
 
         case .confirm_overwrite;
@@ -241,6 +256,7 @@ Deferred_Action :: struct {
         confirm_overwrite;
         delete;
         load_project_config;
+        open_directory_as_workspace;
         reload_workspace;
         refresh_config_or_theme;
         build_command;
@@ -255,6 +271,7 @@ Deferred_Action :: struct {
         .confirm_overwrite      ,, confirm_overwrite:       struct { buffer_id: Buffer_Id; is_move: bool; file_path: string; }
         .delete                 ,, delete:                  struct { buffer_id: Buffer_Id; }
         .load_project_config    ,, load_project_config:     struct { path: string; }
+        .open_directory_as_workspace,, open_directory_as_workspace: struct { path: string; }
         .reload_workspace       ,, reload_workspace:        struct { automatic: bool; }
         .refresh_config_or_theme,, refresh_config_or_theme: struct { path: string; }
         .build_command          ,, build_command:           struct { command_id: s64; }
@@ -272,6 +289,7 @@ Deferred_Action :: struct {
         kill_running_command;
         build_command;
         load_project_config;
+        open_directory_as_workspace;
         close_project;
         reload_workspace;
         refresh_config_or_theme;
@@ -512,6 +530,24 @@ execute_close_project :: (action: Deferred_Action) -> Action_Result {
         return .CANCEL;
     }
 
+    set_transient_workspace_dir("");
+    merge_and_apply_configs(*loaded_global_config);
+
+    return .DONE;
+}
+
+execute_open_directory_as_workspace :: (action: Deferred_Action) -> Action_Result {
+    path := action.details.open_directory_as_workspace.path;
+
+    // Like closing the project: only the global config applies, but the workspace is the given directory
+    loaded_global_config := load_config(get_global_config_path());
+    if !loaded_global_config.loaded {
+        add_user_error("Couldn't open '%' as workspace because the global config failed to load", path, dismiss_in_seconds = 10, tag = .config);
+        free_loaded_config(*loaded_global_config);
+        return .CANCEL;
+    }
+
+    set_transient_workspace_dir(path);
     merge_and_apply_configs(*loaded_global_config);
 
     return .DONE;

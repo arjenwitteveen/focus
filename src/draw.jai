@@ -2379,13 +2379,16 @@ draw_open_file_dialog :: () {
             label := " Switch to open file";
             draw_text_input(*open_file_dialog.input, input_rect, ui_id = input_id, active = true, label = label);
 
-        case .navigate;     #through;
-        case .move;         #through;
+        case .navigate;         #through;
+        case .choose_directory; #through;
+        case .move;             #through;
         case .save;
             label: string;
             if mode == {
                 case .navigate;
                     label = ifx !path_chunks then " Navigate to file" else "";
+                case .choose_directory;
+                    label = ifx !path_chunks then " Choose a directory to open as workspace" else "";
                 case .save;
                     label = tprint(" Choose where to save '%'", get_buffer_name(get_buffer(buffer_id_to_save)));
                 case .move;
@@ -2446,7 +2449,7 @@ draw_open_file_dialog :: () {
     _, files_rect = cut_bottom(files_rect, padding);
 
     // Draw files
-    if initted || mode == .navigate {
+    if initted || mode == .navigate || mode == .choose_directory {
         using entries;
 
         row_height = entry_height;
@@ -2518,7 +2521,7 @@ draw_open_file_dialog :: () {
             name_highlights: [] bool;
             path_highlights: [] bool;
 
-            if highlight_filter.chunks && entry.type != .save && entry.type != .nothing {
+            if highlight_filter.chunks && entry.type != .save && entry.type != .choose_directory && entry.type != .nothing {
                 _, name_exact:, name_highlights = fuzzy_match(entry.entry_name, highlight_filter, want_highlights = true,, temp);
                 if highlight_paths && entry.path {
                     _, _, path_highlights = fuzzy_match(entry.path, highlight_filter, only_exact = name_exact, want_highlights = true,, temp);

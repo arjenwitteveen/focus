@@ -28,6 +28,7 @@ ACTIONS_COMMON :: string.[
 
     "open_project",
     "switch_to_project",
+    "open_directory_as_workspace",
     "close_project",
     "reload_workspace",
 

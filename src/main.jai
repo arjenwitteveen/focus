@@ -332,6 +332,7 @@ handle_common_editor_action :: (action: Action_Editors, placement: Editor_Placem
 
         case .open_project;                                     print("UNIMPLEMENTED\n");  /* !!!!!!!!!!!! */       return true;
         case .switch_to_project;                                show_dialog(*switch_to_project_dialog);             return true;
+        case .open_directory_as_workspace;                      show_open_file_dialog(.choose_directory);           return true;
         case .close_project;                                    close_project();                                    return true;
         case .reload_workspace;                                 defer_action_reload_workspace(automatic = false);   return true;
 

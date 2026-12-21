@@ -307,6 +307,7 @@ Alt-X                       show_commands
 Ctrl-Shift-P                show_commands
 
 Ctrl-Alt-P                  switch_to_project
+Ctrl-Alt-Shift-P            open_directory_as_workspace
 
 Ctrl-F                      search_in_buffer_dropdown_mode
 Alt-F                       search_in_buffer

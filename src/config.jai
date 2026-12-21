@@ -176,6 +176,15 @@ merge_and_apply_configs :: (new_global: *Loaded_Config, new_project: *Loaded_Con
         }
     }
 
+    // A loaded project always takes over from a directory opened as a transient workspace
+    if new_config.project_path then set_transient_workspace_dir("");
+
+    if transient_workspace_dir {
+        members := NewArray(1, string,, pool_allocator);
+        members[0] = copy_string(transient_workspace_dir,, pool_allocator);
+        new_config.workspace.members = members;
+    }
+
     clamp_config_values(*new_config);
 
     // Replace the config if changed
@@ -609,7 +618,7 @@ is_config_theme_dependency :: (path: string) -> bool {
 }
 
 close_project :: () {
-    if !project_config.loaded {
+    if !project_config.loaded && !transient_workspace_dir {
         add_user_warning("No project is currently active.", dismiss_in_seconds = 5);
         return;
     }
@@ -635,6 +644,36 @@ get_current_project_name :: () -> string {
     parent_dir := trim_right(path, "/\\");
     _, __, ___, dir_name := path_decomp(parent_dir);
     return dir_name;
+}
+
+// Open a directory as the workspace without a project config, as if it were the only workspace member of a project.
+// The global config still applies. The directory is not remembered anywhere.
+open_directory_as_workspace :: (path: string) {
+    full_path, success := get_absolute_path(path,, temp);
+    if success {
+        path_overwrite_separators(full_path, #char "/");
+        if full_path != "/" && !ends_with(full_path, ":/") then full_path = trim_right(full_path, "/");
+    }
+
+    is_dir, exists := is_directory(full_path);
+    if !success || !exists || !is_dir {
+        add_user_error("Couldn't open '%' as workspace: it's not a valid directory", path, dismiss_in_seconds = 10);
+        return;
+    }
+
+    defer_action_open_directory_as_workspace(full_path);
+}
+
+set_transient_workspace_dir :: (path: string) {
+    if transient_workspace_dir == path return;
+    free(transient_workspace_dir);
+    transient_workspace_dir = copy_string(path);
+}
+
+get_transient_workspace_name :: () -> string {
+    if !transient_workspace_dir return "";
+    _, __, ___, dir_name := path_decomp(trim_right(transient_workspace_dir, "/"));
+    return ifx dir_name then dir_name else transient_workspace_dir;
 }
 
 get_current_project_dir :: () -> string {
@@ -806,6 +845,7 @@ build_comment_words_automaton :: (new_config: *Config) {
 // Info about currently loaded configs, useful when reloading etc.
 global_config:  Loaded_Config;
 project_config: Loaded_Config;
+transient_workspace_dir: string;  // a directory opened as workspace without a project, see `open_directory_as_workspace`
 
 Config :: struct {
     memory_pool: *Flat_Pool;

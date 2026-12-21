@@ -95,7 +95,8 @@ commands_refresh_entries :: (filter: Fuzzy_Filter) {
     for command : commands {
         if command.requires_layout == .Single && editor_layout == .None   continue;
         if command.requires_layout == .Multi && editor_layout != .Multi continue;
-        if !project_config.loaded && (command.action == xx Action_Editors.open_project_config || command.action == xx Action_Editors.close_project) continue;
+        if !project_config.loaded && command.action == xx Action_Editors.open_project_config continue;
+        if !project_config.loaded && !transient_workspace_dir && command.action == xx Action_Editors.close_project continue;
 
         score, _, highlights := fuzzy_match(command.name, filter, want_highlights = true);
         if score <= 0 && filter.full_string continue;
@@ -127,6 +128,7 @@ base_commands := #run -> [] Command {
         cmd( "Switch Between Open Files" ,                      .switch_between_open_files,                         .None   ),
 
         cmd( "Switch To Project",                               .switch_to_project,                                 .None   ),
+        cmd( "Open Directory As Workspace",                     .open_directory_as_workspace,                       .None   ),
         cmd( "Close Project",                                   .close_project,                                     .None   ),
         cmd( "Reload Workspace",                                .reload_workspace,                                  .None   ),
         cmd( "Open Directory With Project Files",               .open_directory_with_project_files,                 .None   ),

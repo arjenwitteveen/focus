@@ -2432,7 +2432,11 @@ update_window_title :: (buffer_id: Buffer_Id = -1) {
 
     title := window_generic_title;
     current_project_name := get_current_project_name();
-    if project_config.loaded && current_project_name then title = tprint("% - %", current_project_name, title);
+    if project_config.loaded && current_project_name {
+        title = tprint("% - %", current_project_name, title);
+    } else if transient_workspace_dir {
+        title = tprint("% - %", get_transient_workspace_name(), title);
+    }
     found, buffer := find_buffer(buffer_id);
     if found {
         if buffer.has_file {

@@ -11,12 +11,12 @@ open_file_dialog_handle_event :: (event: Input.Event) -> handled: bool {
             case .close_editor;             maybe_close_file_under_cursor();                                               return true;
 
             case .open_entry;               open_file_dialog_open_entry(entries.selected, .in_place);                      return true;
-            case .open_entry_in_side_pane;  if mode != .save  open_file_dialog_open_entry(entries.selected, .on_the_side); return true;
+            case .open_entry_in_side_pane;  if mode != .save && mode != .choose_directory  open_file_dialog_open_entry(entries.selected, .on_the_side); return true;
 
-            case .switch_to_left_pane;      if mode != .save  open_file_dialog_open_entry(entries.selected, .left);        return true;
-            case .switch_to_right_pane;     if mode != .save  open_file_dialog_open_entry(entries.selected, .right);       return true;
-            case .switch_to_top_pane;       if mode != .save  open_file_dialog_open_entry(entries.selected, .top);         return true;
-            case .switch_to_bottom_pane;    if mode != .save  open_file_dialog_open_entry(entries.selected, .bottom);      return true;
+            case .switch_to_left_pane;      if mode != .save && mode != .choose_directory  open_file_dialog_open_entry(entries.selected, .left);        return true;
+            case .switch_to_right_pane;     if mode != .save && mode != .choose_directory  open_file_dialog_open_entry(entries.selected, .right);       return true;
+            case .switch_to_top_pane;       if mode != .save && mode != .choose_directory  open_file_dialog_open_entry(entries.selected, .top);         return true;
+            case .switch_to_bottom_pane;    if mode != .save && mode != .choose_directory  open_file_dialog_open_entry(entries.selected, .bottom);      return true;
 
             case .switch_to_pane_1;         open_file_dialog_open_entry_in_pane(entries.selected, 1);                      return true;
             case .switch_to_pane_2;         open_file_dialog_open_entry_in_pane(entries.selected, 2);                      return true;
@@ -216,6 +216,19 @@ open_file_dialog_open_entry :: (selected: s64, placement: Editor_Placement, fold
         case .folder;
             array_add(*path_chunks, copy_string(entry.name));
             refresh_entries();
+
+        case .choose_directory;
+            if folder_only return true;
+            dir_path: string;
+            {
+                push_allocator(temp);
+                dir_path = get_current_folder_path();
+                #if OS == .WINDOWS {
+                    if ends_with(dir_path, ":") then dir_path = tprint("%/", dir_path);  // drive letter
+                }
+            }
+            close_open_file_dialog(.SELECTED_PATH, dir_path);
+            open_directory_as_workspace(dir_path);
     }
 
     return true;
@@ -377,7 +390,7 @@ move_cursor :: (delta: s64, wrap := false, snap := true) {
 
 pop_directory :: () -> handled: bool {
     using open_file_dialog;
-    if (mode != .navigate && mode != .save && mode != .move) || !is_empty(input.text) || !path_chunks return false;
+    if (mode != .navigate && mode != .save && mode != .move && mode != .choose_directory) || !is_empty(input.text) || !path_chunks return false;
 
     last := pop(*path_chunks);
     free(last);
@@ -516,6 +529,7 @@ rebuild_entries :: () {
     if #complete mode == {
         case .save; #through;
         case .move; #through;
+        case .choose_directory; #through;
         case .navigate;
             if !path_chunks {
                 // Display project dirs and drives
@@ -527,6 +541,8 @@ rebuild_entries :: () {
                 }
 
                 for member, member_index : workspace_members {
+                    if mode == .choose_directory && !member.is_directory continue;
+
                     member_order: int;
                     if member.is_directory {
                         member_order = next_dir_order;
@@ -583,6 +599,8 @@ rebuild_entries :: () {
             } else {
                 // Filter current files
                 for current_files {
+                    if mode == .choose_directory && it.type != .folder continue;
+
                     score := fuzzy_match(it.name, filter);
                     if score <= 0 && filter.full_string continue;
                     if filter.full_string then score -= xx it.name.count;  // prefer shorter name all other things being equal
@@ -635,6 +653,16 @@ rebuild_entries :: () {
         });
     }
 
+    if mode == .choose_directory && path_chunks {
+        array_add(*entries.filtered, Entry.{
+            file = File_Info.{ full_path = "", name = "", path = "", icon = .folder },
+            entry_name = sprint("Open '%' as workspace", get_current_folder_path()),
+            type = .choose_directory,
+            // On top when not filtering, otherwise after the matching directories so that people can easily descend into them
+            sort_key = ifx is_empty(input.text) then top_priority_bit else (1 << 55),
+        });
+    }
+
     if use_search_score {
         quick_sort(entries.filtered, compare_search_entries);
     } else if !(mode == .open_editors && !input.text) {  // don't sort most recent buffers if no filters are used
@@ -668,7 +696,7 @@ entry_matches :: (target: *Entry, entry: *Entry) -> bool {
     if target.type == .nothing || target.type != entry.type return false;
     if target.buffer_id >= 0 return target.buffer_id == entry.buffer_id;
     if target.type == .drive return platform_path_equals(target.name, entry.name);
-    if target.type == .save return true;
+    if target.type == .save || target.type == .choose_directory return true;
     return platform_path_equals(target.full_path, entry.full_path);
 }
 
@@ -756,7 +784,7 @@ get_current_folder_path :: () -> string {
 
 scan_current_folder :: () {
     using open_file_dialog;
-    if (mode != .navigate && mode != .save && mode != .move) || !path_chunks return;
+    if (mode != .navigate && mode != .save && mode != .move && mode != .choose_directory) || !path_chunks return;
 
     assert(context.allocator.proc == flat_pool_allocator_proc, "Open file dialog must use a pool allocator to scan folders. This is a bug.");
 
@@ -848,6 +876,7 @@ Open_File_Dialog :: struct {
         navigate;
         save;
         move;
+        choose_directory;
     }
 
     Result :: enum {
@@ -865,7 +894,7 @@ Entry :: struct {
         MODIFIED;
         MODIFIED_ON_DISK;
     }
-    type: enum u8 { file; folder; drive; project_dir; save; nothing; } = .file;
+    type: enum u8 { file; folder; drive; project_dir; save; choose_directory; nothing; } = .file;
     entry_name: string;
     sort_key:   u64;
     search_score: Search_Score;

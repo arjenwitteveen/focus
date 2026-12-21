@@ -761,6 +761,7 @@ ADDED_KEYBINDS :: Added_Keybind.[
     .{ 23, "editors", "keep_editor",                                "Ctrl-Alt-S Enter",             "Cmd-Opt-S Enter" },
 
     .{ 28, "editors", "paste_from_history",                         "Ctrl-Shift-V",                 "Cmd-Shift-V" },
+    .{ 28, "common",  "open_directory_as_workspace",                "Ctrl-Alt-Shift-P",             "Cmd-Opt-Shift-P" },
     .{ 28, "editors", "complete_word",                              "Tab",                          "Tab" },
     .{ 28, "editors", "fill_paragraph",                             "Alt-Q",                        "Opt-Q" },
     .{ 28, "editors", "unfill_paragraph",                           "Alt-Shift-Q",                  "Opt-Shift-Q" },
@@ -1420,6 +1421,7 @@ Ctrl-6                      switch_to_pane_6
 Ctrl-7                      switch_to_pane_7
 Ctrl-8                      switch_to_pane_8
 Ctrl-9                      switch_to_pane_9
+Ctrl-Alt-Shift-P            open_directory_as_workspace
 
 [[settings]]
 
@@ -1575,6 +1577,7 @@ Ctrl-6                      switch_to_pane_6
 Ctrl-7                      switch_to_pane_7
 Ctrl-8                      switch_to_pane_8
 Ctrl-9                      switch_to_pane_9
+Ctrl-Alt-Shift-P            open_directory_as_workspace
 
 [[settings]]
 
@@ -1711,6 +1714,7 @@ Ctrl-6                      switch_to_pane_6
 Ctrl-7                      switch_to_pane_7
 Ctrl-8                      switch_to_pane_8
 Ctrl-9                      switch_to_pane_9
+Ctrl-Alt-Shift-P            open_directory_as_workspace
 
 [[settings]]
 
@@ -2132,6 +2136,9 @@ BUILD_PANEL_KEYBINDS_EXPECTED :: #string FOCUS_CONFIG
 [common]
 Ctrl-B                      build_toggle_build_panel
 Ctrl-Shift-B                build_toggle_build_panel_focus
+
+# Added after migration to version [!latest!]
+Ctrl-Alt-Shift-P            open_directory_as_workspace
 FOCUS_CONFIG
 
 KEYBINDS_27 :: #string FOCUS_CONFIG
@@ -2179,6 +2186,9 @@ Ctrl-F5                     build_toggle_build_panel
 Ctrl-F6                     build_toggle_build_panel_focus
 Ctrl-F7                     choose_language_syntax
 Ctrl-F8                     show_troubleshooting_information
+
+# Added after migration to version [!latest!]
+Ctrl-Alt-Shift-P            open_directory_as_workspace
 
 [editors]
 Ctrl-F1 Ctrl-F2             reload_file_from_disk
@@ -2424,6 +2434,7 @@ Ctrl-6                      switch_to_pane_6
 Ctrl-7                      switch_to_pane_7
 Ctrl-8                      switch_to_pane_8
 Ctrl-9                      switch_to_pane_9
+Ctrl-Alt-Shift-P            open_directory_as_workspace
 
 FOCUS_CONFIG
 
@@ -2527,6 +2538,7 @@ Ctrl-6                      switch_to_pane_6
 Ctrl-7                      switch_to_pane_7
 Ctrl-8                      switch_to_pane_8
 Ctrl-9                      switch_to_pane_9
+Ctrl-Alt-Shift-P            open_directory_as_workspace
 
 [search dialog]
 Enter                       open_entry
