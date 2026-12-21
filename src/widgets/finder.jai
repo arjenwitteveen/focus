@@ -440,7 +440,7 @@ search_threadproc :: (group: *Thread_Group, thread: *Thread, work: *void) -> Thr
     regex: re.Regexp;
     if regex_search {
         // Compile the regex for each threadproc for thread safety
-        re_text := ifx whole_word then tprint("\\w%\\w", needle) else needle;
+        re_text := ifx whole_word then tprint("\\b(?:%)\\b", needle) else needle;
         flags := BASE_REGEX_FLAGS;
         if !case_sensitive then flags |= .FoldCase;
         regex = re.compile(re_text, flags);  // NOTE: the validity of this regex has been determined by previous code

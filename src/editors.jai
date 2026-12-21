@@ -2105,7 +2105,7 @@ activate_show_pane_editors_action :: (modifier_keys: Mods, pane: *Editor_Pane) {
 }
 
 find_all_using_regex :: (using search_bar: *Search_Bar, needle: string, buffer: Buffer) {
-    re_text := ifx whole_word then tprint("\\w%\\w", needle) else needle;
+    re_text := ifx whole_word then tprint("\\b(?:%)\\b", needle) else needle;
     flags := BASE_REGEX_FLAGS;
     if !case_sensitive then flags |= .FoldCase;
 

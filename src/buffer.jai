@@ -362,32 +362,26 @@ get_selected_string :: (cursor: Cursor, buffer: Buffer) -> string {
 }
 
 remove_crlf_in_place :: (bytes: *[] u8) -> bytes_removed: s64 {
-    dst := bytes.data;
-    src := bytes.data;
-    end := bytes.data + bytes.count;
-    cursor := bytes.data;
+    // Remove all CR's in one pass, using the SIMD byte search to jump from one CR to the next
+    str := cast(string) bytes.*;
 
-    // @Speed TODO: should probably use SIMD
-    // Remove all CR's in one pass
-    while cursor < end {
-        byte := cursor.*;
-        if byte == #char "\r" {
-            count := cursor - src;
-            focus_memcpy(dst, src, count);
-            dst += count;
-            cursor += 1;
-            src = cursor;
-            continue;
-        }
-        cursor += 1;
+    first_cr := find_index_from_left(str, #char "\r");
+    if first_cr < 0 return 0;  // most files have none
+
+    dst := first_cr;
+    src := first_cr + 1;
+    while src < str.count {
+        next_cr := find_index_from_left(str, #char "\r", src);
+        if next_cr < 0 then next_cr = str.count;
+
+        count := next_cr - src;
+        focus_memcpy(bytes.data + dst, bytes.data + src, count);
+        dst += count;
+        src  = next_cr + 1;
     }
-    // Copy the remaining bit
-    count := cursor - src;
-    focus_memcpy(dst, src, count);
 
-    new_count := dst + count - bytes.data;
-    bytes_removed := bytes.count - new_count;
-    bytes.count = new_count;
+    bytes_removed := bytes.count - dst;
+    bytes.count = dst;
 
     return bytes_removed;
 }
@@ -1270,13 +1264,37 @@ create_an_empty_buffer :: () -> buffer_id: Buffer_Id, created: bool {
     return buffer_id, true;
 }
 
-load_buffer_data_from_file :: (path: string) -> success: bool, Buffer_Data {
+// If `skip_if_binary` is true, the start of the file is checked for zeroes before reading the rest,
+// and binary files are not loaded (success = false). The result is remembered for should_ignore_file.
+load_buffer_data_from_file :: (path: string, skip_if_binary := false) -> success: bool, Buffer_Data {
     #if OS == .WINDOWS {
         if path.count > 248  return false, .{};  // Windows doesn't handle long paths by default. We can handle them someday.
     }
     buffer_data: Buffer_Data;
 
-    file_data, success := read_entire_file(path);
+    // Do everything through one file handle: opening files is expensive, especially on Windows
+    file_data: string;
+    success := false;
+    have_metadata := false;
+    metadata: File_Metadata;
+
+    file, opened := file_open(path);
+    if opened {
+        defer file_close(*file);
+
+        #if OS == .WINDOWS {
+            // Get the metadata before reading, so that a write during the read results in a newer modtime on disk
+            have_metadata, metadata = get_file_metadata_from_handle(file.handle);
+        }
+
+        if skip_if_binary {
+            is_binary := file_start_has_zeroes(file);
+            remember_whether_file_is_binary(path, is_binary);
+            if is_binary return false, .{};
+        }
+
+        file_data, success = read_entire_file(file);
+    }
 
     load_error := "";
     if !success {
@@ -1298,10 +1316,17 @@ load_buffer_data_from_file :: (path: string) -> success: bool, Buffer_Data {
     }
 
     buffer_data.file = get_file_info_from_full_path(copy_string(path));
-    buffer_data.file_identity = get_file_identity(path);
     buffer_data.has_file = true;
 
-    remember_last_mod_info(*buffer_data);
+    if have_metadata {
+        buffer_data.file_identity = metadata.identity;
+        modtime, conversion_success := to_nanoseconds(metadata.modtime);
+        if conversion_success then buffer_data.mod_info.last_modtime = modtime;
+        buffer_data.mod_info.last_size = metadata.size;
+    } else {
+        buffer_data.file_identity = get_file_identity(path);
+        remember_last_mod_info(*buffer_data);
+    }
 
     remove_utf8_bom_in_place(*file_data);
     buffer_data.bytes = from_view(to_bytes(file_data));

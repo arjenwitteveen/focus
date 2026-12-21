@@ -118,6 +118,20 @@ start_workspace_scan :: () {
     file_list_ready = false;
     workspace_scan_complete = false;
     scan_start_time = current_time_monotonic();
+    num_jobs_to_complete = 0;
+    num_jobs_completed   = 0;
+
+    if !scan_job_queue_lock_initted {
+        init(*scan_job_queue_lock);
+        scan_job_queue_lock_initted = true;
+    }
+
+    // The scanner threads load files in batches while the file list thread is still walking the directories
+    num_threads := max(get_num_cpus() - 1, 1);
+    scanner_thread_group = Thread_Group.{};  // if we don't do this it can't be reused
+    init(*scanner_thread_group, num_threads = num_threads, group_proc = directory_scan_threadproc, temporary_storage_size = 1024 * 1024, group_name = "Workspace Scanner");
+    scanner_thread_group.logging = false;
+    for * scanner_thread_group.worker_info { it.thread.starting_context.logger_data = context.logger_data; }
 
     // Get the list of all files in the project asynchronously (depending on the size it can cause a startup delay otherwise)
     file_list_thread_group = Thread_Group.{};  // if we don't do this it can't be reused
@@ -129,6 +143,7 @@ start_workspace_scan :: () {
     assert(scan_config_snapshot == null);
     scan_config_snapshot = acquire_current_config_snapshot();
 
+    start(*scanner_thread_group);
     start(*file_list_thread_group);
     add_work(*file_list_thread_group, cast(*void) 0);  // a dummy piece of work
 }
@@ -140,7 +155,8 @@ complete_workspace_scan :: () {
             free_buffer_data(buffer_data);
         }
     }
-    scan_jobs = .[];
+    array_reset(*scan_jobs);
+    array_reset(*scan_job_queue);  // jobs in the queue were never started so they have no results
 
     workspace_scan_complete = true;
     reset(*scan_memory_pool);
@@ -149,61 +165,26 @@ complete_workspace_scan :: () {
 }
 
 get_workspace_scan_progress :: () -> float {
+    // The total number of jobs isn't known until all directories have been listed
+    if !file_list_ready || num_jobs_to_complete <= 0 return 0.0;
     return clamp(cast(float) num_jobs_completed / num_jobs_to_complete, 0.0, 1.0);
 }
 
 workspace_update :: () {
     if !workspace_scan_complete {
         if !file_list_ready {
+            // NOTE: checking this before taking jobs from the queue, because the file list thread queues
+            // all of its jobs before it completes - so if it has completed, we won't miss any jobs
             results := get_completed_work(*file_list_thread_group);
             if results {
                 file_list_ready = true;
                 shutdown(*file_list_thread_group);
                 file_list_thread_group = Thread_Group.{};
-
-                for files_to_scan {
-                    // Don't schedule scans for files we already have to avoid wasteful work
-                    if find_buffer_id_by_path(it) >= 0 remove it;
-                }
-
-                // Start the actual scanning of the workspace
-                num_jobs_to_complete = 0;
-                num_jobs_completed   = 0;
-
-                num_cpus := get_num_cpus();
-                num_threads := max(num_cpus - 1, 1);
-
-                scanner_thread_group = Thread_Group.{};  // if we don't do this it can't be reused
-                init(*scanner_thread_group, num_threads = num_threads, group_proc = directory_scan_threadproc, temporary_storage_size = 1024 * 1024, group_name = "Workspace Scanner");
-                scanner_thread_group.logging = false;
-                for * scanner_thread_group.worker_info { it.thread.starting_context.logger_data = context.logger_data; }
-
-                start(*scanner_thread_group);
-
-                files_per_thread := min((files_to_scan.count / num_threads) + 1, MAX_FILES_PER_JOB);
-                num_ranges  := (files_to_scan.count / files_per_thread) + 1;
-
-                scan_jobs = NewArray(num_ranges, Workspace_Scan_Job,, allocator_of(*scan_memory_pool));  // to avoid individual allocations
-
-                for 0..num_ranges-1 {
-                    start := it * files_per_thread;
-                    count := min(files_per_thread, files_to_scan.count - start);
-                    if count <= 0 break;
-
-                    job := *scan_jobs[it];
-                    job.paths = array_view(files_to_scan, start, count);
-                    array_reserve(*job.results, count,, allocator_of(*scan_memory_pool));  // NOTE: we do this so that threads don't have to grow the arrays concurrently, which is not safe
-
-                    logging_name := sprint("Scan [%:%]", start, start + count,, allocator_of(*scan_memory_pool));
-                    add_work(*scanner_thread_group, job, logging_name);
-
-                    num_jobs_to_complete += 1;
-                }
             }
-            redraw_requested = true;  // make sure we start scanning as soon as possible
-
-            return;
+            redraw_requested = true;  // make sure we keep picking up new jobs as soon as possible
         }
+
+        schedule_queued_scan_jobs();
 
         results := get_completed_work(*scanner_thread_group);
 
@@ -220,12 +201,12 @@ workspace_update :: () {
         }
 
         num_jobs_completed += results.count;
-        if num_jobs_completed >= num_jobs_to_complete {
+        if file_list_ready && num_jobs_completed >= num_jobs_to_complete {
             shutdown(*scanner_thread_group);
             scanner_thread_group = Thread_Group.{};
 
             scan_ms := to_float64_seconds(current_time_monotonic() - scan_start_time) * 1000;
-            log("Workspace scan: % files in % ms\n", files_to_scan.count, formatFloat(scan_ms, trailing_width = 1));
+            log("Workspace scan: % files in % ms\n", num_files_found, formatFloat(scan_ms, trailing_width = 1));
 
             complete_workspace_scan();
 
@@ -388,39 +369,100 @@ get_workspace_depth :: (full_path: string, member_index: s16) -> u8 {
 
 #scope_file
 
+schedule_queued_scan_jobs :: () {
+    lock(*scan_job_queue_lock);
+    new_jobs := scan_job_queue;
+    Initialize(*scan_job_queue);
+    unlock(*scan_job_queue_lock);
+    defer array_free(new_jobs);
+
+    for job : new_jobs {
+        // Don't schedule scans for files we already have to avoid wasteful work
+        count := 0;
+        for job.files {
+            if find_buffer_id_by_path(it.path) >= 0 continue;
+            job.files[count] = it;
+            count += 1;
+        }
+        job.files.count = count;
+        if !count continue;
+
+        array_add(*scan_jobs, job);
+        add_work(*scanner_thread_group, job, job.logging_name);
+        num_jobs_to_complete += 1;
+    }
+}
+
 file_list_threadproc :: (group: *Thread_Group, thread: *Thread, work: *void) -> Thread_Continue_Status {
     context_set_config_snapshot(scan_config_snapshot);
     defer buffer_settings_cache_destroy();
 
+    // NOTE: only this thread uses the scan memory pool until it's done
     reset(*scan_memory_pool);
-    scan_pool_allocator := allocator_of(*scan_memory_pool);
     table_reset(*file_list_table);
+    num_files_found = 0;
+    Initialize(*pending_files);
 
-    array_reset(*files_to_scan);
     for workspace_members {
         if it.is_directory continue;
-        full_path := copy_string(it.path,, allocator=scan_pool_allocator);
-        array_add(*files_to_scan, full_path);
-        table_add(*file_list_table, full_path, true);
+        decision := get_ignore_decision(it.path);
+        if decision == .IGNORE continue;
+        if table_find_pointer(*file_list_table, it.path) continue;
+        add_file_to_scan(it.path, decision);
     }
 
-    maybe_add_file_to_scan_list :: (file: *File_Visit_Info, userdata: Allocator) {
+    maybe_add_file_to_scan_list :: (file: *File_Visit_Info, root_dir: string) {
         if file.is_directory {
             if !should_descend_into_dir(file.full_name) then file.descend_into_directory = false;
             return;
         }
         if file.is_symlink return;
-        if should_ignore_file(file.full_name, check_for_zeroes_if_needed = false) return;
 
-        full_path := copy_string(file.full_name,, allocator=userdata);
-        if table_find_pointer(*file_list_table, full_path) return;
-        array_add(*files_to_scan, full_path);
-        table_add(*file_list_table, full_path, true);
+        // Directories below the root have passed should_descend_into_dir, so we don't need to
+        // match their path chunks against the ignore patterns again
+        parent_dir_was_checked := find_index_from_right(file.full_name, #char "/") > root_dir.count;
+
+        decision := get_ignore_decision(file.full_name, parent_dir_was_checked);
+        if decision == .IGNORE return;
+        if table_find_pointer(*file_list_table, file.full_name) return;
+
+        add_file_to_scan(file.full_name, decision);
     }
 
-    for unique_project_dirs visit_files(it, recursive = true, scan_pool_allocator, maybe_add_file_to_scan_list, visit_directories = true);
+    for unique_project_dirs visit_files(it, recursive = true, it, maybe_add_file_to_scan_list, visit_directories = true);
+
+    queue_pending_files();
 
     return .STOP;  // don't need you no mo
+}
+
+add_file_to_scan :: (path: string, decision: Ignore_Decision) {
+    pool := allocator_of(*scan_memory_pool);
+    full_path := copy_string(path,, pool);
+    table_add(*file_list_table, full_path, true);
+
+    if !pending_files.allocator.proc then pending_files.allocator = pool;
+    array_add(*pending_files, .{ path = full_path, check_binary = decision == .IGNORE_IF_BINARY });
+    num_files_found += 1;
+
+    if pending_files.count >= FILES_PER_JOB then queue_pending_files();
+}
+
+// Called by the file list thread only
+queue_pending_files :: () {
+    if !pending_files return;
+
+    pool := allocator_of(*scan_memory_pool);
+
+    job := New(Workspace_Scan_Job,, pool);
+    job.files = pending_files;
+    array_reserve(*job.results, pending_files.count,, pool);  // NOTE: we do this so that threads don't have to grow the arrays concurrently, which is not safe
+    job.logging_name = sprint("Scan [%:%]", num_files_found - pending_files.count, num_files_found,, pool);
+    Initialize(*pending_files);
+
+    lock(*scan_job_queue_lock);
+    array_add(*scan_job_queue, job,, focus_allocator);
+    unlock(*scan_job_queue_lock);
 }
 
 directory_scan_threadproc :: (group: *Thread_Group, thread: *Thread, work: *void) -> Thread_Continue_Status {
@@ -429,20 +471,26 @@ directory_scan_threadproc :: (group: *Thread_Group, thread: *Thread, work: *void
 
     job := cast(*Workspace_Scan_Job) work;
 
-    for path : job.paths {
+    for file : job.files {
         auto_release_temp();
-        if should_ignore_file(path) continue;
 
-        success, buffer_data := load_buffer_data_from_file(path);
+        // The ignore patterns have already been checked by the file list thread
+        success, buffer_data := load_buffer_data_from_file(file.path, skip_if_binary = file.check_binary);
         if success  array_add(*job.results, buffer_data);
     }
 
     return .CONTINUE;
 }
 
+Scan_File :: struct {
+    path: string;
+    check_binary: bool;  // whether the file should be skipped if its contents look binary
+}
+
 Workspace_Scan_Job :: struct {
-    paths: [] string;
+    files: [] Scan_File;
     results: [..] Buffer_Data;
+    logging_name: string;
 }
 
 file_list_thread_group:     Thread_Group;
@@ -450,20 +498,28 @@ scanner_thread_group:       Thread_Group;
 
 scan_config_snapshot: *Config_Snapshot;
 
-scan_jobs: [] Workspace_Scan_Job;
+scan_jobs: [..] *Workspace_Scan_Job;  // jobs which have been given to the scanner threads (main thread only)
+
+// Jobs produced by the file list thread, waiting to be scheduled by the main thread
+scan_job_queue: [..] *Workspace_Scan_Job;
+scan_job_queue_lock: Mutex;
+scan_job_queue_lock_initted := false;
 
 scan_memory_pool: Flat_Pool;
-files_to_scan: [..] string;
 file_list_table: Table(string, bool);  // to avoid duplicates
+
+// Used by the file list thread only, until it's done
+pending_files: [..] Scan_File;
+num_files_found := 0;
 
 file_list_ready       := false;
 scan_start_time:      Apollo_Time;
 num_jobs_to_complete  := 0;
 num_jobs_completed    := 0;
 
-MAX_FILES_PER_JOB :: 50;   // we don't want to give huge jobs to threads because then it's more likely
-                           // that some threads will finish faster than others and will sit around twiddling
-                           // their thumbs while they could be doing work if the work pieces were smaller
+FILES_PER_JOB :: 32;   // we don't want to give huge jobs to threads because then it's more likely
+                       // that some threads will finish faster than others and will sit around twiddling
+                       // their thumbs while they could be doing work if the work pieces were smaller
 
 
 #scope_export

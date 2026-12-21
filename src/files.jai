@@ -164,6 +164,33 @@ is_file_binary :: (file_data: string) -> bool {
 }
 
 should_ignore_file :: (file_path: string, check_for_zeroes_if_needed := true) -> bool {
+    decision := get_ignore_decision(file_path);
+    if decision != .IGNORE_IF_BINARY return decision == .IGNORE;
+
+    if !check_for_zeroes_if_needed return false;
+
+    // Ignore binary files - it's not a 100% guarantee but a good heuristic.
+    // We're not using read_entire_file here because this function is used when scanning workspace
+    // and obtaining file lists in the Navigate to File dialog, so large binary files could really trip us up here
+    found_zeroes := read_a_chunk_of_file_and_scan_for_zeroes(file_path);
+
+    // Remember this file so that we don't have to check again
+    remember_whether_file_is_binary(file_path, found_zeroes);
+
+    return found_zeroes;
+}
+
+Ignore_Decision :: enum u8 {
+    ALLOW;
+    IGNORE;
+    IGNORE_IF_BINARY;  // the caller has to check the file contents to decide
+}
+
+// Decides whether to ignore a file without reading its contents.
+// When `parent_dir_was_checked` is true, the caller guarantees that the file's parent directory
+// (and so every directory above it) has passed `should_descend_into_dir`, which means that only
+// the file name itself has to be matched against the per-chunk ignore patterns.
+get_ignore_decision :: (file_path: string, parent_dir_was_checked := false) -> Ignore_Decision {
     #if OS == .WINDOWS {
         // Ignore case on Windows.
         // NOTE: assuming all the patterns in the config are pre-lowercased at config load time!
@@ -174,24 +201,31 @@ should_ignore_file :: (file_path: string, check_for_zeroes_if_needed := true) ->
 
     // Check if we've already ignored this file
     found, should_ignore_value := table_find_threadsafe(*ignore_table, path);
-    if found return should_ignore_value;
+    if found return ifx should_ignore_value then Ignore_Decision.IGNORE else .ALLOW;
 
-    should_ignore, explicitly_allowed := should_ignore_path(path);
+    // NOTE: should_descend_into_dir doesn't check anything when there are allow patterns,
+    // so in that case the parent directories haven't really been checked
+    first_chunk_to_check := 0;
+    if parent_dir_was_checked && !context.config.workspace.allow {
+        first_chunk_to_check = find_index_from_right(path, #char "/") + 1;
+    }
+
+    should_ignore, explicitly_allowed := should_ignore_path(path, first_chunk_to_check);
 
     if should_ignore || explicitly_allowed {
         table_set_threadsafe(*ignore_table, path, should_ignore);
     }
 
-    if should_ignore return true;
-    if explicitly_allowed return false;
+    if should_ignore return .IGNORE;
+    if explicitly_allowed return .ALLOW;
 
     // If we haven't decided yet whether to ignore or allow, do some extra checks
     extension, found_extension := get_extension(path);
     if found_extension {
         known, file_type := is_known_file_extension(extension);
         if known {
-            if file_type == .text   return false;
-            if file_type == .binary return true;
+            if file_type == .text   return .ALLOW;
+            if file_type == .binary return .IGNORE;
         }
     }
 
@@ -216,25 +250,24 @@ should_ignore_file :: (file_path: string, check_for_zeroes_if_needed := true) ->
         POSIX :: #import "POSIX";
 
         stats: POSIX.stat_t;
-        if POSIX.stat(temp_c_string(path), *stats) < 0 return true;
-        if !POSIX.S_ISREG(stats.st_mode) return true;
+        if POSIX.stat(temp_c_string(path), *stats) < 0 return .IGNORE;
+        if !POSIX.S_ISREG(stats.st_mode) return .IGNORE;
     }
-
-    if !check_for_zeroes_if_needed return false;
 
     // Check if we already checked this file for zeroes
     already_checked, is_binary := table_find_threadsafe(*binary_files_table, path);
-    if already_checked return is_binary;
+    if already_checked return ifx is_binary then Ignore_Decision.IGNORE else .ALLOW;
 
-    // Ignore binary files - it's not a 100% guarantee but a good heuristic.
-    // We're not using read_entire_file here because this function is used when scanning workspace
-    // and obtaining file lists in the Navigate to File dialog, so large binary files could really trip us up here
-    found_zeroes := read_a_chunk_of_file_and_scan_for_zeroes(path);
+    return .IGNORE_IF_BINARY;
+}
 
-    // Remember this file so that we don't have to check again
-    table_set_threadsafe(*binary_files_table, path, found_zeroes);
-
-    return found_zeroes;
+remember_whether_file_is_binary :: (file_path: string, is_binary: bool) {
+    #if OS == .WINDOWS {
+        path := to_lower_copy(file_path,, temp);
+    } else {
+        path := file_path;
+    }
+    table_set_threadsafe(*binary_files_table, path, is_binary);
 }
 
 is_known_file_extension :: inline (extension: string) -> bool, Known_Extension_File_Type {
@@ -270,8 +303,10 @@ known_extensions_table :: #run -> Table(string, Known_Extension_File_Type) {
 
 #scope_export
 
-should_ignore_path :: (path: string) -> ignore: bool, explicitly_allowed: bool = false {
+should_ignore_path :: (path: string, first_chunk_to_check := 0) -> ignore: bool, explicitly_allowed: bool = false {
     // NOTE: assuming path is pre-lowercased on Windows!
+    // `first_chunk_to_check` lets callers skip matching per-chunk ignore patterns against leading
+    // path chunks which are known not to match. Whole-path patterns and the allow list always see everything.
 
     // Allow list has priority - check if path is explicitly allowed
     for fp : context.config.workspace.allow {
@@ -296,8 +331,8 @@ should_ignore_path :: (path: string) -> ignore: bool, explicitly_allowed: bool =
             if path_pattern_match(path, fp) return true;
         } else {
             // Match path chunks
-            chunk_start := 0;
-            for i : 0 .. path.count {
+            chunk_start := first_chunk_to_check;
+            for i : first_chunk_to_check .. path.count {
                 if i == path.count || path[i] == #char "/" {
                     chunk := slice(path, chunk_start, i - chunk_start);
                     if path_pattern_match(chunk, fp) return true;
@@ -550,6 +585,11 @@ read_a_chunk_of_file_and_scan_for_zeroes :: (path: string) -> found_zeroes: bool
     if !success return true;  // assuming a file we can't open here is something we should not worry about
     defer file_close(*file);
 
+    return file_start_has_zeroes(file);
+}
+
+// Reads the first chunk of an open file and checks it for zeroes. Doesn't restore the file position
+file_start_has_zeroes :: (file: File) -> bool {
     CHUNK_SIZE :: 4 * 1024;
     buf: [CHUNK_SIZE] u8;
 
@@ -563,6 +603,50 @@ read_a_chunk_of_file_and_scan_for_zeroes :: (path: string) -> found_zeroes: bool
 
 get_file_identity :: (path: string) -> File_Identity {
     #if OS == .WINDOWS {
+        W :: #import "Windows";
+
+        wide_path, converted := utf8_to_wide(path,, temp);
+        if !converted return .{};
+
+        handle := W.CreateFileW(
+            wide_path,
+            0,
+            W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE,
+            creation = W.OPEN_EXISTING,
+            flags_and_attributes = 0
+        );
+        if handle == W.INVALID_HANDLE_VALUE return .{};
+        defer W.CloseHandle(handle);
+
+        success, metadata := get_file_metadata_from_handle(handle);
+        if !success return .{};
+
+        return metadata.identity;
+    } else {
+        P :: #import "POSIX";
+
+        stats: P.stat_t;
+        if P.stat(temp_c_string(path), *stats) != 0 return .{};
+        if !P.S_ISREG(stats.st_mode) return .{};
+        if stats.st_nlink != 1 return .{};
+
+        return .{
+            volume = cast(u64) stats.st_dev,
+            index = cast(u64) stats.st_ino,
+        };
+    }
+}
+
+File_Metadata :: struct {
+    modtime:  Apollo_Time;
+    size:     s64;
+    identity: File_Identity;  // invalid for files with more than one hard link
+}
+
+#if OS == .WINDOWS {
+    // Gets modtime, size and identity of an open file in one call, so that callers
+    // which already have the file open don't have to open it again for each of these
+    get_file_metadata_from_handle :: (handle: *void) -> success: bool, File_Metadata {
         W :: #import "Windows";
 
         kernel32 :: #system_library "kernel32";
@@ -587,40 +671,21 @@ get_file_identity :: (path: string) -> File_Identity {
 
         #assert(size_of(BY_HANDLE_FILE_INFORMATION) == 52);
 
-        wide_path, converted := utf8_to_wide(path,, temp);
-        if !converted return .{};
-
-        handle := W.CreateFileW(
-            wide_path,
-            0,
-            W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE,
-            creation = W.OPEN_EXISTING,
-            flags_and_attributes = 0
-        );
-        if handle == W.INVALID_HANDLE_VALUE return .{};
-        defer W.CloseHandle(handle);
-
         info: BY_HANDLE_FILE_INFORMATION;
-        if GetFileInformationByHandle(handle, *info) == .FALSE return .{};
-        if info.nNumberOfLinks != 1 return .{};
+        if GetFileInformationByHandle(handle, *info) == .FALSE return false, .{};
 
-        return .{
-            volume = cast(u64) info.dwVolumeSerialNumber,
-            index = (cast(u64) info.nFileIndexHigh << 32) |
-                     cast(u64) info.nFileIndexLow,
-        };
-    } else {
-        P :: #import "POSIX";
+        metadata: File_Metadata;
+        metadata.modtime = filetime_to_apollo(info.ftLastWriteTime);
+        metadata.size    = (cast(s64) info.nFileSizeHigh << 32) | cast(s64) info.nFileSizeLow;
+        if info.nNumberOfLinks == 1 {
+            metadata.identity = .{
+                volume = cast(u64) info.dwVolumeSerialNumber,
+                index = (cast(u64) info.nFileIndexHigh << 32) |
+                         cast(u64) info.nFileIndexLow,
+            };
+        }
 
-        stats: P.stat_t;
-        if P.stat(temp_c_string(path), *stats) != 0 return .{};
-        if !P.S_ISREG(stats.st_mode) return .{};
-        if stats.st_nlink != 1 return .{};
-
-        return .{
-            volume = cast(u64) stats.st_dev,
-            index = cast(u64) stats.st_ino,
-        };
+        return true, metadata;
     }
 }
 
