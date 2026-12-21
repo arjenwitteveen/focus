@@ -57,8 +57,8 @@ code_type:                              D3B07AFF
 code_function:                          E0C9B5FF
 code_punctuation:                       C5BFB7FF
 code_operation:                         C5BFB7FF
-code_string_literal:                    A3BE8CFF
-code_value:                             C9AEC4FF
+code_string_literal:                    A2C385FF
+code_value:                             CF70BDFF
 code_highlight:                         ECA57EFF
 code_error:                             F1A19DFF
 code_warning:                           E6C35CFF
@@ -69,7 +69,7 @@ code_raw_string:                        A3BE8CFF
 code_char_literal:                      A3BE8CFF
 code_identifier:                        E9E1D5FF
 code_note:                              ECA57EFF
-code_number:                            C9AEC4FF
+code_number:                            C98DBFFF
 code_multiline_comment:                 AAA6A0FF
 code_modifier:                          DDAC86FF
 code_attribute:                         ECA57EFF
