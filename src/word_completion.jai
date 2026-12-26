@@ -1,4 +1,5 @@
 // Completes the word to the left of each cursor using other words from the open buffers.
+// Only the part of the word on the left of the cursor is used as the prefix, the rest is left as is.
 // When repeated, cycles through all possible completions of the originally typed prefix.
 // Returns false if there's nothing to complete, so that the caller can do something else instead.
 complete_word :: (editor: *Editor, buffer: *Buffer) -> completed: bool {
@@ -78,8 +79,6 @@ start_word_completion :: (editor: *Editor, buffer: *Buffer) -> success: bool {
         prefix_index := -1;
         defer array_add(*word_completion.cursor_prefixes, prefix_index);
 
-        if cursor.pos < buffer.bytes.count && is_word_char(get_char_at_offset(buffer, cursor.pos)) continue;  // in the middle of a word
-
         prefix := get_range_as_string(buffer, .{ start = get_word_start_offset(buffer, cursor.pos), end = cursor.pos });
         if !prefix continue;
 
@@ -101,7 +100,7 @@ select_next_word_completions :: (editor: *Editor, buffer: *Buffer) {
 
     for * word_completion.prefixes {
         if !it.found_all_words && it.selected == it.words.count - 1 {
-            word := find_word_completion(buffer, origin, it.prefix, it.words);
+            word := find_word_completion(buffer, origin, it.prefix, it.words, to_view(editor.cursors));
             if word then array_add(*it.words, copy_string(word)); else it.found_all_words = true;
         }
         it.selected = ifx it.selected + 1 < it.words.count then it.selected + 1 else 0;
@@ -118,14 +117,14 @@ get_word_start_offset :: (buffer: Buffer, offset: s32) -> s32 {
     return start;
 }
 
-find_word_completion :: (active_buffer: Buffer, origin: Offset_Range, prefix: string, words_to_skip: [] string) -> string /* view into a buffer */ {
-    word := find_closest_word_with_prefix(active_buffer, origin, prefix, words_to_skip);
+find_word_completion :: (active_buffer: Buffer, origin: Offset_Range, prefix: string, words_to_skip: [] string, cursors: [] Cursor) -> string /* view into a buffer */ {
+    word := find_closest_word_with_prefix(active_buffer, origin, prefix, words_to_skip, cursors);
     if word return word;
 
     // NOTE: `open_buffers` contains all files in the workspace, but we're only interested in those which the user has open
     for buffer_id : most_recent_buffers {
         if buffer_id == active_buffer.id continue;
-        word = find_closest_word_with_prefix(get_buffer(buffer_id), .{}, prefix, words_to_skip);
+        word = find_closest_word_with_prefix(get_buffer(buffer_id), .{}, prefix, words_to_skip, .[]);
         if word return word;
     }
 
@@ -133,7 +132,7 @@ find_word_completion :: (active_buffer: Buffer, origin: Offset_Range, prefix: st
     for * buffer : open_buffers {
         if buffer.num_editors_open == 0 || buffer.id == active_buffer.id continue;
         if array_find(most_recent_buffers, buffer.id) || num_editors_for_buffer_in_the_tree(buffer.id) == 0 continue;
-        word = find_closest_word_with_prefix(buffer, .{}, prefix, words_to_skip);
+        word = find_closest_word_with_prefix(buffer, .{}, prefix, words_to_skip, .[]);
         if word return word;
     }
 
@@ -141,10 +140,11 @@ find_word_completion :: (active_buffer: Buffer, origin: Offset_Range, prefix: st
 }
 
 // Finds the word closest to `origin` which is longer than the prefix. Prefers the word on the left if distances are equal.
-find_closest_word_with_prefix :: (buffer: Buffer, origin: Offset_Range, prefix: string, words_to_skip: [] string) -> string /* view into the buffer */ {
+// Words with a cursor inside are skipped, because they are being edited.
+find_closest_word_with_prefix :: (buffer: Buffer, origin: Offset_Range, prefix: string, words_to_skip: [] string, cursors: [] Cursor) -> string /* view into the buffer */ {
     if buffer.binary return "";
 
-    get_matching_word :: (buffer: Buffer, offset: s32, prefix: string, words_to_skip: [] string) -> string #expand {
+    get_matching_word :: (buffer: Buffer, offset: s32, prefix: string, words_to_skip: [] string, cursors: [] Cursor) -> string #expand {
         prefix_end := offset + cast(s32) prefix.count;
         if buffer.bytes[offset] != prefix[0] || prefix_end >= buffer.bytes.count return "";
         if get_range_as_string(buffer, .{ offset, prefix_end }) != prefix        return "";
@@ -153,6 +153,7 @@ find_closest_word_with_prefix :: (buffer: Buffer, origin: Offset_Range, prefix: 
         end := prefix_end;
         while end < buffer.bytes.count && is_word_char(get_char_at_offset(buffer, end))  end = next_char_offset(buffer.bytes, end);
         if end == prefix_end return "";
+        for cursors { if it.pos > offset && it.pos < end return ""; }
 
         word := get_range_as_string(buffer, .{ offset, end });
         return ifx array_find(words_to_skip, word) then "" else word;
@@ -163,7 +164,7 @@ find_closest_word_with_prefix :: (buffer: Buffer, origin: Offset_Range, prefix: 
 
     offset := origin.start - 1;
     while offset >= 0 {
-        word := get_matching_word(buffer, offset, prefix, words_to_skip);
+        word := get_matching_word(buffer, offset, prefix, words_to_skip, cursors);
         if word {
             closest = word;
             distance  := origin.start - (offset + cast(s32) word.count);
@@ -175,7 +176,7 @@ find_closest_word_with_prefix :: (buffer: Buffer, origin: Offset_Range, prefix: 
 
     offset = origin.end;
     while offset < search_end {
-        word := get_matching_word(buffer, offset, prefix, words_to_skip);
+        word := get_matching_word(buffer, offset, prefix, words_to_skip, cursors);
         if word return word;
         offset += 1;
     }
