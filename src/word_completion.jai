@@ -1,7 +1,7 @@
 // Completes the word to the left of each cursor using other words from the open buffers.
 // Only the part of the word on the left of the cursor is used as the prefix, the rest is left as is.
 // When repeated, cycles through all possible completions of the originally typed prefix.
-// Returns false if there's nothing to complete, so that the caller can do something else instead.
+// Returns false if there's nothing to complete, so that the caller can do something else instead (see `complete_word_or_*` actions).
 complete_word :: (editor: *Editor, buffer: *Buffer) -> completed: bool {
     if can_continue_word_completion(editor, buffer) {
         // Go back to the original prefixes, so that we search the original text and all attempts together are just one undo step

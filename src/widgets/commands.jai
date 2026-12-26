@@ -327,7 +327,8 @@ base_commands := #run -> [] Command {
         cmd( "Indent",                                          .indent,                                            .Single ),
         cmd( "Indent Or Go To Next Tabstop",                    .indent_or_go_to_next_tabstop,                      .Single ),
         cmd( "Unindent",                                        .unindent,                                          .Single ),
-        cmd( "Complete Word",                                   .complete_word,                                     .Single ),
+        cmd( "Complete Word Or Indent",                         .complete_word_or_indent,                           .Single ),
+        cmd( "Complete Word Or Autoindent Region",              .complete_word_or_autoindent_region,                .Single ),
 
         cmd( "Open Another Editor Instance",                    .open_another_editor_instance,                      .None   ),
         cmd( "Copy Current Line Info",                          .copy_current_line_info,                            .Single ),

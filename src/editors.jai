@@ -57,7 +57,7 @@ editors_handle_file_drop :: (files: [] string) {
 }
 
 active_editor_handle_event :: (editor: *Editor, buffer: *Buffer, event: Input.Event, action: Action_Editors) -> handled: bool {
-    if action != .complete_word && action != cast(Action_Editors) INVALID_KEYMAP_ACTION then reset_word_completion();
+    if action != .complete_word_or_indent && action != .complete_word_or_autoindent_region && action != cast(Action_Editors) INVALID_KEYMAP_ACTION then reset_word_completion();
 
     // Handle actions which work without an active editor first
     handled := true;
@@ -299,7 +299,8 @@ active_editor_handle_event :: (editor: *Editor, buffer: *Buffer, event: Input.Ev
             case .indent;                              indent_lines                     (editor, buffer); keep_selection = true;
             case .unindent;                            unindent_lines                   (editor, buffer); keep_selection = true;
             case .autoindent_region;                   autoindent_region                (editor, buffer); keep_selection = true;
-            case .complete_word;                       if !complete_word(editor, buffer) then indent_or_tab(editor, buffer); keep_selection = true;
+            case .complete_word_or_indent;             if !complete_word(editor, buffer) then indent_or_tab    (editor, buffer); keep_selection = true;
+            case .complete_word_or_autoindent_region;  if !complete_word(editor, buffer) then autoindent_region(editor, buffer); keep_selection = true;
 
             case .toggle_comment;                      toggle_comment                   (editor, buffer); keep_selection = true;
             case .toggle_block_comment;                toggle_block_comment             (editor, buffer); keep_selection = true;
@@ -3098,7 +3099,8 @@ new_edit_group_required_for_action :: (action: Action_Editors, cursor: Cursor) -
         case .toggle_comment;                       return true;
         case .toggle_block_comment;                 return true;
         case .indent_or_go_to_next_tabstop;         return true;
-        case .complete_word;                        return true;
+        case .complete_word_or_indent;              return true;
+        case .complete_word_or_autoindent_region;   return true;
         case .indent;                               return true;
         case .unindent;                             return true;
         case .duplicate_lines;                      return true;

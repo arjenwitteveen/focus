@@ -193,7 +193,8 @@ Opt-Shift-Q                     unfill_paragraph
 
 Cmd-U                           change_case_cycle
 
-Tab                             complete_word  # acts as indent_or_go_to_next_tabstop when there is nothing to complete
+Tab                             complete_word_or_indent  # falls back to indent_or_go_to_next_tabstop when there is nothing to complete
+# Tab                           complete_word_or_autoindent_region  # alternative: falls back to autoindent_region
 Shift-Tab                       unindent
 
 Cmd-]                           indent

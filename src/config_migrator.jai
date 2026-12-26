@@ -762,7 +762,7 @@ ADDED_KEYBINDS :: Added_Keybind.[
 
     .{ 28, "editors", "paste_from_history",                         "Ctrl-Shift-V",                 "Cmd-Shift-V" },
     .{ 28, "common",  "open_directory_as_workspace",                "Ctrl-Alt-Shift-P",             "Cmd-Opt-Shift-P" },
-    .{ 28, "editors", "complete_word",                              "Tab",                          "Tab" },
+    .{ 28, "editors", "complete_word_or_indent",                    "Tab",                          "Tab" },
     .{ 28, "editors", "fill_paragraph",                             "Alt-Q",                        "Opt-Q" },
     .{ 28, "editors", "unfill_paragraph",                           "Alt-Shift-Q",                  "Opt-Shift-Q" },
 ];
@@ -2203,7 +2203,7 @@ Ctrl-F10                    save
 
 # Added after migration to version [!latest!]
 Ctrl-Shift-V                paste_from_history
-Tab                         complete_word
+Tab                         complete_word_or_indent
 Alt-Q                       fill_paragraph
 Alt-Shift-Q                 unfill_paragraph
 
@@ -2382,7 +2382,7 @@ Ctrl-Alt-D ArrowDown        duplicate_editor_bottom
 Ctrl-Shift-T                reopen_closed_editor
 Ctrl-Alt-S Enter            keep_editor
 Ctrl-Shift-V                paste_from_history
-Tab                         complete_word
+Tab                         complete_word_or_indent
 Alt-Q                       fill_paragraph
 Alt-Shift-Q                 unfill_paragraph
 
