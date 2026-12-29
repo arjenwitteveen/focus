@@ -1,0 +1,115 @@
+[28]  # Version number. Do not delete.
+
+[colors]
+background0:                            1A141BFF
+background1:                            241C25FF
+background2:                            342936FF
+background3:                            1F1820FF
+background4:                            2B212CFF
+selection_active:                       6B3A40D9
+selection_inactive:                     6B3A4080
+selection_highlight:                    FF8A7533
+search_result_active:                   F4705A8C
+search_result_inactive:                 F0B45C40
+scrollbar:                              79697A4D
+scrollbar_hover:                        FFA08E99
+scrollbar_background:                   241C2580
+cursor:                                 FFB5A6FF
+cursor_inactive:                        79697AFF
+paste_animation:                        FF8A75FF
+splitter:                               342936FF
+splitter_hover:                         FFA08EFF
+letter_highlight:                       FF8A75FF
+list_cursor_lite:                       FF8A7514
+list_cursor:                            FF8A7533
+shadow_dark:                            00000066
+shadow_transparent:                     00000000
+text_input_label:                       8A798AFF
+char_under_cursor:                      1A141BFF
+
+ui_default:                             EFE5ECFF
+ui_dim:                                 B9A9B6FF
+ui_neutral:                             463849FF
+ui_warning:                             F0B45CFF
+ui_warning_dim:                         74501FFF
+ui_error:                               9E2F48FF
+ui_error_bright:                        FF5C74FF
+ui_success:                             4C6B45FF
+
+region_scope_export:                    1A141BFF
+region_scope_file:                      201921FF
+region_scope_module:                    271C22FF
+region_header:                          463849FF
+region_success:                         3A5038FF
+region_warning:                         634520FF
+region_error:                           74283AFF
+region_heredoc:                         151016FF
+
+build_panel_background:                 1F1820FF
+build_panel_scrollbar:                  79697A4D
+build_panel_scrollbar_hover:            FFA08E99
+build_panel_scrollbar_background:       241C2580
+build_panel_title_bar:                  342936FF
+
+code_default:                           EEE6EBFF
+code_comment:                           8F818EFF
+code_type:                              E5C08FFF
+code_function:                          F6CABFFF
+code_punctuation:                       B7AAB4FF
+code_operation:                         CAB8C4FF
+code_string_literal:                    ADC69DFF
+code_value:                             B69FE6FF
+code_highlight:                         F09483FF
+code_error:                             FF5C74FF
+code_warning:                           F0B45CFF
+code_keyword:                           F09483FF
+code_invalid:                           FF5C74FF
+code_multiline_string:                  ADC69DFF
+code_raw_string:                        ADC69DFF
+code_char_literal:                      ADC69DFF
+code_identifier:                        EEE6EBFF
+code_note:                              E2779BFF
+code_number:                            B69FE6FF
+code_multiline_comment:                 8F818EFF
+code_modifier:                          F09483FF
+code_attribute:                         E2779BFF
+code_enum_variant:                      D6BFE6FF
+code_macro:                             EDAFC3FF
+code_builtin_variable:                  B69FE6FF
+code_builtin_function:                  F4BAAEFF
+code_builtin_exception:                 FF5C74FF
+code_directive:                         E2779BFF
+code_directive_modifier:                EDAFC3FF
+code_header1:                           F09483FF
+code_header2:                           E6B777FF
+code_header3:                           E2779BFF
+code_header4:                           B69FE6FF
+code_header5:                           ADC69DFF
+code_header6:                           F6CABFFF
+
+# Added after migration to version [8]
+ruler:                                  342936FF
+bracket_highlight:                      FF8A7559
+indent_guide:                           79697A4D
+
+# Added after migration to version [17]
+active_pane_border:                     FF8A7577
+
+# Added after migration to version [18]
+inactive_pane_dim_overlay:              0D090EFF
+
+# Added after migration to version [19]
+code_comment_highlight1:                F09483FF
+code_comment_highlight2:                FF5C74FF
+code_comment_highlight3:                E6B777FF
+code_comment_highlight4:                B69FE6FF
+
+# Added after migration to version [20]
+cursor_line_highlight:                  221A23FF
+color_preview_title_bar:                342936FF
+
+# Added after migration to version [21]
+code_addition:                          A3C891FF
+code_deletion:                          FF5C74FF
+region_addition:                        5E8A5459
+region_deletion:                        9E2F4859
